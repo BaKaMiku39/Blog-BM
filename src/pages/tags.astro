@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import SidebarShell from '../layouts/SidebarShell.astro';
+import { getDesign } from '../lib/design';
+import ArticleTabs from '../components/ArticleTabs.astro';
+import { getPosts } from '../lib/posts';
+
+const design = await getDesign();
+const posts = await getPosts();
+const counts = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of post.tags) counts.set(tag, (counts.get(tag) || 0) + 1);
+}
+const tags = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
+const total = posts.reduce((sum, post) => sum + post.tags.length, 0);
+const sizeOf = (count: number) => (count >= 3 ? 'lg' : count === 2 ? 'md' : 'sm');
+---
+<Base title="标签" description={`按标签浏览 ${design.siteName} 的文章。`}>
+  <SidebarShell gridClass="tags-grid" pageClass="tags-page">
+    <div class="page-intro">
+      <span class="eyebrow">TAGS</span>
+      <h1>标签</h1>
+      <p>{tags.length} 个标签，共被引用 {total} 次。</p>
+    </div>
+
+    <ArticleTabs active="tags" />
+
+    <div class="tag-cloud">
+      {tags.map(([name, count]) => (
+        <a class="tag-chip" data-size={sizeOf(count)} href={`/articles?tag=${encodeURIComponent(name)}`}>
+          #{name}<span>{count}</span>
+        </a>
+      ))}
+    </div>
+
+    {tags.length === 0 && <div class="empty-state"><p>还没有标签。</p><a href="/articles">浏览全部文章</a></div>}
+  </SidebarShell>
+</Base>

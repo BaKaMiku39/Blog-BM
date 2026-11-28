@@ -96,6 +96,11 @@ export const env = {
     moeIcp: optional('MOE_ICP_NUMBER'),
   },
 
+  /** 高德开放平台：访客 IP 定位 + 当地天气，只用 Web 服务 key */
+  weather: {
+    amapKey: text('AMAP_KEY'),
+  },
+
   /** 公开的个人链接，空了就不显示按钮 */
   social: {
     github: optional('PUBLIC_GITHUB_URL'),
@@ -161,6 +166,10 @@ export function envIssues(): EnvIssue[] {
 
   const social = [env.social.github, env.social.bilibili, env.social.email].filter(Boolean).length;
   if (!social) out.push({ level: 'info', message: '三个社交链接都为空：首页不显示联系按钮' });
+
+  if (!env.weather.amapKey) {
+    out.push({ level: 'info', message: 'AMAP_KEY 未设置：头像卡横幅固定用 site.weather 的默认城市' });
+  }
 
   return out;
 }

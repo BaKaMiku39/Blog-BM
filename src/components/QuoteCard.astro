@@ -1,11 +1,13 @@
 ---
-import { Quote } from '@lucide/astro';
-import { quoteOfTheDay } from '../lib/quotes';
+import { quoteFromList } from '../lib/quotes';
+import { getDesign } from '../lib/design';
 
-const quote = quoteOfTheDay();
+// 后台「今日一句」填了句子就用后台句库（仍按日期轮换），留空继续用内置那 36 句
+const design = await getDesign();
+const quote = quoteFromList(design.quotes);
 ---
 <section class="widget-card quote-card" aria-label="今日一句">
-  <h2 class="widget-title"><Quote size={15} aria-hidden="true" />今日一句</h2>
+  <h2 class="widget-title">今日一句</h2>
   <blockquote>「{quote.text}」</blockquote>
-  <p class="quote-from">—— {quote.from}</p>
+  {quote.from && <p class="quote-from">—— {quote.from}</p>}
 </section>

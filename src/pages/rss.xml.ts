@@ -3,6 +3,7 @@ import { getPosts } from '../lib/posts';
 import { getExcerpt } from '../lib/excerpt';
 import { absoluteUrl, siteOrigin } from '../lib/site';
 import { config } from '../config';
+import { getDesign } from '../lib/design';
 
 const escape = (value: string) => value
   .replace(/&/g, '&amp;')
@@ -32,12 +33,13 @@ export const GET: APIRoute = async ({ request, url }) => {
     ].join('\n');
   }).join('\n');
 
+  const design = await getDesign();
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${escape(config.site.name)}</title>
+    <title>${escape(design.siteName)}</title>
     <link>${escape(origin)}</link>
-    <description>${escape(config.site.description)}</description>
+    <description>${escape(design.description)}</description>
     <language>${config.site.locale}</language>
     <lastBuildDate>${new Date(lastBuild).toUTCString()}</lastBuildDate>
     <atom:link href="${escape(`${origin}/rss.xml`)}" rel="self" type="application/rss+xml" />

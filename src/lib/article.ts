@@ -21,7 +21,8 @@ export function renderArticle(body: string): { html: string; headings: ArticleHe
   const headingTags = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
   // Read headings from the sanitized HTML so inline formatting and raw HTML work alike.
   const html = sanitizeHtml(markdown.parse(body, { async: false }) as string, {
-    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'img', 'figure', 'figcaption'],
+    // del 是 ~~删除线~~ 的产物，sanitize-html 默认不放行，不补会被连标签带线一起丢掉
+    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'img', 'figure', 'figcaption', 'del'],
     allowedAttributes: {
       ...sanitizeHtml.defaults.allowedAttributes,
       ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(depth => [`h${depth}`, ['id']])),

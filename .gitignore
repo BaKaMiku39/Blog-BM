@@ -5,6 +5,12 @@ dist/
 data/uploads/*
 !data/uploads/.gitkeep
 data/visits.json
+# 运行时数据：design.json 里有高德 Key，备份/修订是服务器状态，都不进仓库
+data/design.json
+data/site-info.json
+data/links.json
+data/backups/
+data/revisions/
 _archive/
 
 # 内部文档：含服务器地址、部署方式、开发过程记录，不进开源仓库
@@ -16,6 +22,11 @@ USABILITY-REVIEW.md
 ADMIN-REDESIGN-HANDOFF.md
 CARD-EXCERPT-NOTES.md
 COPY.md
+CHANGELOG.md
+FRIEND-LINKS-HANDOFF.md
+HANDOFF-*.md
+SERVER-HANDOFF.md
+V1.0.1.md
 
 # 调试产物
 review-shots/

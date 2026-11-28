@@ -22,7 +22,7 @@ updatedAt: ''
 第一步不是看代码，是看响应头：
 
 ```bash
-curl -sI https://你的域名/_astro/index.xxxx.css | grep -i 'content-length\|content-encoding'
+curl -sI https://www.bakamiku.com/_astro/index.xxxx.css | grep -i 'content-length\|content-encoding'
 ```
 
 结果两个都没有。

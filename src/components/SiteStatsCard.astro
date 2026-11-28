@@ -30,6 +30,6 @@ const tags = [...new Set(posts.flatMap(post => post.tags))].slice(0, 12);
     ))}
   </ul>
   <div class="tag-list">
-    {tags.map(tag => <a href={`/articles?q=${encodeURIComponent(tag)}`}>{tag}</a>)}
+    {tags.map(tag => <a href={`/articles?tag=${encodeURIComponent(tag)}`}>{tag}</a>)}
   </div>
 </section>

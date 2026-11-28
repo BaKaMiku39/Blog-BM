@@ -1,16 +1,16 @@
 ---
 import Base from '../layouts/Base.astro';
-import ProfileColumn from '../components/ProfileColumn.astro';
-import SiteSidebar from '../components/SiteSidebar.astro';
+import SidebarShell from '../layouts/SidebarShell.astro';
 import { Search, Dices, Copy, ArrowUpRight } from '@lucide/astro';
-import { config } from '../config';
 import { getPublicLinks } from '../lib/links';
+import { getDesign } from '../lib/design';
 import { getSiteProfile } from '../lib/siteInfo';
 import { absoluteUrl, siteOrigin } from '../lib/site';
 
 const links = await getPublicLinks();
 const groups = [...new Set(links.map(link => link.group))];
-const contact = config.env.social.email;
+const design = await getDesign();
+const contact = design.email;
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '-').replace(/^-|-$/g, '') || 'group';
 const hostOf = (url: string) => {
   try { return new URL(url).hostname.replace(/^www\./, ''); }
@@ -54,156 +54,150 @@ const siteCard: CardRow[] = [
 const urlParts = (value: string) => value.split(/(?<=\/)/);
 ---
 <Base title="友链" description="朋友们的站点与互联网上的小角落。">
-  <div class="shell home-grid links-grid">
-    <ProfileColumn />
-
-    <div class="main-column links-page">
-      <div class="page-intro">
-        <span class="eyebrow">FRIENDS</span>
-        <h1>朋友们的站点</h1>
-        <p>这里收集一些值得常去看看的角落，也会持续整理和检查。</p>
-      </div>
-
-      <div class="links-overview" aria-label="友链概览">
-        <div><b>{links.length}</b><span>收录站点</span></div>
-        <i aria-hidden="true">✦</i>
-        <div><b>{groups.length}</b><span>个分组</span></div>
-        <i aria-hidden="true">✦</i>
-        <div><b>{latestLabel}</b><span>最近更新</span></div>
-      </div>
-
-      {links.length > 0 && (
-        <div class="links-tools">
-          <label class="links-search">
-            <Search size={15} aria-hidden="true" />
-            <input type="search" placeholder="搜索站点、域名或标签" aria-label="搜索友链" data-links-search autocomplete="off" />
-            <kbd aria-hidden="true">/</kbd>
-          </label>
-          <button class="links-shuffle" type="button" data-links-shuffle title="随机去一位朋友家看看">
-            <Dices size={15} aria-hidden="true" />随机逛逛
-          </button>
-        </div>
-      )}
-
-      {links.length > 0 && (
-        <nav class="links-jump" aria-label="按分组筛选" data-links-jump>
-          <a href="#links-all" class="is-active" data-group="" aria-current="true">全部<span>{links.length}</span></a>
-          {groups.map(group => (
-            <a href={`#links-${slug(group)}`} data-group={group}>
-              {group}<span>{links.filter(link => link.group === group).length}</span>
-            </a>
-          ))}
-        </nav>
-      )}
-
-      {links.length > 0 && groups.map(group => (
-        <section class="links-group" id={`links-${slug(group)}`} data-group-section={group} aria-labelledby={`links-${slug(group)}-title`}>
-          <div class="links-group-head">
-            <h2 id={`links-${slug(group)}-title`}>{group}</h2>
-            <span>{links.filter(link => link.group === group).length} 个站点</span>
-          </div>
-          <div class="friend-grid">
-            {links.filter(link => link.group === group).map(link => (
-              <a
-                class="friend-card"
-                href={link.url}
-                target="_blank"
-                rel={`noopener noreferrer${link.nofollow ? ' nofollow' : ''}`}
-                aria-label={`访问 ${link.name}（新窗口打开）`}
-                data-link
-                data-group={link.group}
-                data-preview={link.preview || ''}
-                data-search={`${link.name} ${hostOf(link.url)} ${link.description} ${(link.tags || []).join(' ')} ${link.group}`.toLowerCase()}
-              >
-                <span class="friend-avatar">
-                  {link.avatar
-                    ? <img src={link.avatar} alt="" width="48" height="48" loading="lazy" />
-                    : <i aria-hidden="true">{link.name.slice(0, 1)}</i>}
-                </span>
-                <span class="friend-info">
-                  <span class="friend-title">
-                    <strong>{link.name}</strong>
-                    {link.health !== 'unknown' && (
-                      <i
-                        class="friend-health"
-                        data-health={link.health}
-                        title={healthTitle(link)}
-                        role="img"
-                        aria-label={link.health === 'ok' ? '链接状态正常' : '链接自动检测未通过'}
-                      ></i>
-                    )}
-                  </span>
-                  <small>{hostOf(link.url)}</small>
-                  {link.description && <p>{link.description}</p>}
-                  <span class="friend-meta">
-                    {link.tags?.length > 0 && (
-                      <span class="friend-tags">{link.tags.map(tag => <em>{tag}</em>)}</span>
-                    )}
-                    {dayLabel(link.createdAt) && <time datetime={link.createdAt}>收录 {dayLabel(link.createdAt)}</time>}
-                  </span>
-                </span>
-                <ArrowUpRight class="friend-go" size={15} aria-hidden="true" />
-              </a>
-            ))}
-          </div>
-        </section>
-      ))}
-
-      <p class="links-filter-empty" data-links-empty hidden>没有匹配的站点，换个关键词或分组试试。</p>
-
-      {links.length === 0 && (
-        <div class="empty-state">
-          <p>友链还在整理中，这里很快就会热闹起来。</p>
-          {contact
-            ? <a href={`mailto:${contact}?subject=${encodeURIComponent('友链申请')}`}>想交换友链？给我发邮件</a>
-            : <a href="/about">先去关于页认识我</a>}
-        </div>
-      )}
-
-      <section class="friend-apply">
-        <div class="friend-apply__copy">
-          <h2>交换友链</h2>
-          <p>欢迎内容长期更新、访问稳定的个人站点。交换前请先在自己的站点加上本站链接，再写信告诉我你的站点名称、地址和一句介绍。</p>
-          <ul class="friend-apply__rules">
-            <li>原创内容为主，能持续更新</li>
-            <li>站点可正常访问，没有强制跳转</li>
-            <li>已在贵站放上本站链接</li>
-          </ul>
-          {contact && <a class="apply-button" href={`mailto:${contact}?subject=${encodeURIComponent('友链申请')}`}>申请友链</a>}
-        </div>
-
-        <div class="site-card">
-          <div class="site-card__head">
-            <span>本站信息</span>
-            <button class="site-card__copy" type="button" data-copy-all>
-              <Copy size={13} aria-hidden="true" />复制全部
-            </button>
-          </div>
-          <dl>
-            {siteCard.map(item => (
-              <div class:list={[{ 'is-wrap': item.wrap, 'is-plain': item.plain }]}>
-                <dt>{item.label}</dt>
-                <dd>
-                  <span>
-                    {item.url
-                      ? urlParts(item.value).map((part, index, all) => (
-                          <Fragment>{part}{index < all.length - 1 && <wbr />}</Fragment>
-                        ))
-                      : item.value}
-                  </span>
-                  <button type="button" data-copy={item.value} aria-label={`复制${item.label}`} title={`复制${item.label}`}>
-                    <Copy size={12} aria-hidden="true" />
-                  </button>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
+  <SidebarShell gridClass="links-grid" pageClass="links-page" statsTitleId="links-site-stats-title">
+    <div class="page-intro">
+      <span class="eyebrow">FRIENDS</span>
+      <h1>朋友们的站点</h1>
+      <p>这里收集一些值得常去看看的角落，也会持续整理和检查。</p>
     </div>
 
-    <SiteSidebar statsTitleId="links-site-stats-title" />
-  </div>
+    <div class="links-overview" aria-label="友链概览">
+      <div><b>{links.length}</b><span>收录站点</span></div>
+      <i aria-hidden="true">✦</i>
+      <div><b>{groups.length}</b><span>个分组</span></div>
+      <i aria-hidden="true">✦</i>
+      <div><b>{latestLabel}</b><span>最近更新</span></div>
+    </div>
+
+    {links.length > 0 && (
+      <div class="links-tools">
+        <label class="links-search">
+          <Search size={15} aria-hidden="true" />
+          <input type="search" placeholder="搜索站点、域名或标签" aria-label="搜索友链" data-links-search autocomplete="off" />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <button class="links-shuffle" type="button" data-links-shuffle title="随机去一位朋友家看看">
+          <Dices size={15} aria-hidden="true" />随机逛逛
+        </button>
+      </div>
+    )}
+
+    {links.length > 0 && (
+      <nav class="links-jump" aria-label="按分组筛选" data-links-jump>
+        <a href="#links-all" class="is-active" data-group="" aria-current="true">全部<span>{links.length}</span></a>
+        {groups.map(group => (
+          <a href={`#links-${slug(group)}`} data-group={group}>
+            {group}<span>{links.filter(link => link.group === group).length}</span>
+          </a>
+        ))}
+      </nav>
+    )}
+
+    {links.length > 0 && groups.map(group => (
+      <section class="links-group" id={`links-${slug(group)}`} data-group-section={group} aria-labelledby={`links-${slug(group)}-title`}>
+        <div class="links-group-head">
+          <h2 id={`links-${slug(group)}-title`}>{group}</h2>
+          <span>{links.filter(link => link.group === group).length} 个站点</span>
+        </div>
+        <div class="friend-grid">
+          {links.filter(link => link.group === group).map(link => (
+            <a
+              class="friend-card"
+              href={link.url}
+              target="_blank"
+              rel={`noopener noreferrer${link.nofollow ? ' nofollow' : ''}`}
+              aria-label={`访问 ${link.name}（新窗口打开）`}
+              data-link
+              data-group={link.group}
+              data-preview={link.preview || ''}
+              data-search={`${link.name} ${hostOf(link.url)} ${link.description} ${(link.tags || []).join(' ')} ${link.group}`.toLowerCase()}
+            >
+              <span class="friend-avatar">
+                {link.avatar
+                  ? <img src={link.avatar} alt="" width="48" height="48" loading="lazy" />
+                  : <i aria-hidden="true">{link.name.slice(0, 1)}</i>}
+              </span>
+              <span class="friend-info">
+                <span class="friend-title">
+                  <strong>{link.name}</strong>
+                  {link.health !== 'unknown' && (
+                    <i
+                      class="friend-health"
+                      data-health={link.health}
+                      title={healthTitle(link)}
+                      role="img"
+                      aria-label={link.health === 'ok' ? '链接状态正常' : '链接自动检测未通过'}
+                    ></i>
+                  )}
+                </span>
+                <small>{hostOf(link.url)}</small>
+                {link.description && <p>{link.description}</p>}
+                <span class="friend-meta">
+                  {link.tags?.length > 0 && (
+                    <span class="friend-tags">{link.tags.map(tag => <em>{tag}</em>)}</span>
+                  )}
+                  {dayLabel(link.createdAt) && <time datetime={link.createdAt}>收录 {dayLabel(link.createdAt)}</time>}
+                </span>
+              </span>
+              <ArrowUpRight class="friend-go" size={15} aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
+
+    <p class="links-filter-empty" data-links-empty hidden>没有匹配的站点，换个关键词或分组试试。</p>
+
+    {links.length === 0 && (
+      <div class="empty-state">
+        <p>友链还在整理中，这里很快就会热闹起来。</p>
+        {contact
+          ? <a href={`mailto:${contact}?subject=${encodeURIComponent('友链申请')}`}>想交换友链？给我发邮件</a>
+          : <a href="/about">先去关于页认识我</a>}
+      </div>
+    )}
+
+    <section class="friend-apply">
+      <div class="friend-apply__copy">
+        <h2>交换友链</h2>
+        <p>欢迎内容长期更新、访问稳定的个人站点。交换前请先在自己的站点加上本站链接，再写信告诉我你的站点名称、地址和一句介绍。</p>
+        <ul class="friend-apply__rules">
+          <li>原创内容为主，能持续更新</li>
+          <li>站点可正常访问，没有强制跳转</li>
+          <li>已在贵站放上本站链接</li>
+        </ul>
+        {contact && <a class="apply-button" href={`mailto:${contact}?subject=${encodeURIComponent('友链申请')}`}>申请友链</a>}
+      </div>
+
+      <div class="site-card">
+        <div class="site-card__head">
+          <span>本站信息</span>
+          <button class="site-card__copy" type="button" data-copy-all>
+            <Copy size={13} aria-hidden="true" />复制全部
+          </button>
+        </div>
+        <dl>
+          {siteCard.map(item => (
+            <div class:list={[{ 'is-wrap': item.wrap, 'is-plain': item.plain }]}>
+              <dt>{item.label}</dt>
+              <dd>
+                <span>
+                  {item.url
+                    ? urlParts(item.value).map((part, index, all) => (
+                        <Fragment>{part}{index < all.length - 1 && <wbr />}</Fragment>
+                      ))
+                    : item.value}
+                </span>
+                <button type="button" data-copy={item.value} aria-label={`复制${item.label}`} title={`复制${item.label}`}>
+                  <Copy size={12} aria-hidden="true" />
+                </button>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  </SidebarShell>
 </Base>
 
 <script>

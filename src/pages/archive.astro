@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import SidebarShell from '../layouts/SidebarShell.astro';
+import { getDesign } from '../lib/design';
+import ArticleTabs from '../components/ArticleTabs.astro';
+import { getPosts, type Post } from '../lib/posts';
+
+const design = await getDesign();
+const posts = await getPosts();
+const groups = new Map<string, Post[]>();
+for (const post of posts) {
+  const year = post.date.slice(0, 4) || '未标注';
+  const list = groups.get(year);
+  if (list) list.push(post);
+  else groups.set(year, [post]);
+}
+const years = [...groups.entries()];
+---
+<Base title="归档" description={`按时间浏览 ${design.siteName} 的全部文章。`}>
+  <SidebarShell gridClass="archive-grid" pageClass="archive-page">
+    <div class="page-intro">
+      <span class="eyebrow">ARCHIVE</span>
+      <h1>归档</h1>
+      <p>按时间倒序，共 {posts.length} 篇。</p>
+    </div>
+
+    <ArticleTabs active="archive" />
+
+    {years.map(([year, list]) => (
+      <section class="archive-year" aria-labelledby={`archive-${year}`}>
+        <h2 id={`archive-${year}`}>{year}<span>{list.length} 篇</span></h2>
+        <ul class="archive-list">
+          {list.map(post => (
+            <li>
+              <a href={`/posts/${post.slug}`}>
+                <time datetime={post.date}>{post.date.slice(5).replace('-', '.')}</time>
+                <span class="archive-title">{post.title}</span>
+                <span class="archive-cat">{post.category}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+
+    {posts.length === 0 && <div class="empty-state"><p>还没有公开的文章。</p><a href="/">回首页</a></div>}
+  </SidebarShell>
+</Base>

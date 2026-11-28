@@ -6,7 +6,18 @@ const cookieName = config.env.auth.cookieName;
 const lifetime = 60 * 60 * 24 * 7;
 
 function secret() { return config.env.auth.sessionSecret; }
-function signature(value: string) { return crypto.createHmac('sha256', secret()).update(value).digest('hex'); }
+
+/**
+ * 会话签名里混入密码指纹：改了 ADMIN_PASSWORD 之后，所有旧 cookie 立刻失效，
+ * 不用再记「换密码后要手动清 cookie」。指纹本身不进 cookie，只参与 HMAC。
+ */
+function passwordTag() {
+  return crypto.createHash('sha256').update(`session:${config.env.auth.adminPassword}`).digest('hex').slice(0, 16);
+}
+
+function signature(value: string) {
+  return crypto.createHmac('sha256', secret()).update(`${value}.${passwordTag()}`).digest('hex');
+}
 
 export function configured(): boolean {
   return adminReady;
@@ -75,6 +86,9 @@ export function sameOrigin(request: Request): boolean {
   return allowed.has(origin);
 }
 
-export function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+  });
 }

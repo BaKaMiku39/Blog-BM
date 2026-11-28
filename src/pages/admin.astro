@@ -1,19 +1,24 @@
 ---
 import Admin from '../layouts/Admin.astro';
 import { getCategories } from '../lib/posts';
+import { ART as DAY_ART_POOL } from '../lib/dayart';
 import { configured, isAdmin } from '../lib/auth';
+import { getDesign } from '../lib/design';
 import {
   ArrowUpRight, Bold, ChevronDown, CircleAlert, Code, Ellipsis, Eye, FileText, Globe,
-  Heading2, ImagePlus, Italic, Link, Link2, List, LoaderCircle, LogOut,
-  MessageCircle, Moon, PenLine, Plus, Save, Search, Send, Settings, Sun, Trash, X,
+  ImagePlus, Italic, Link, Link2, List, ListOrdered, LoaderCircle, LogOut,
+  MessageCircle, Minus, Moon, Palette, PenLine, Pilcrow, Plus, Quote, Save, Search, Send,
+  Settings, Strikethrough, Sun, Trash, Underline, X,
 } from '@lucide/astro';
 
 const categories = await getCategories();
+const design = await getDesign();
 const ready = configured();
 const loggedIn = isAdmin(Astro);
 const requestedModule = Astro.url.searchParams.get('m');
-const currentModule = requestedModule === 'links' ? 'links' : requestedModule === 'site' ? 'site' : 'posts';
-const moduleTitle = currentModule === 'links' ? '友链管理' : currentModule === 'site' ? '站点资料' : '写作后台';
+const moduleKeys = ['links', 'site', 'design'] as const;
+const currentModule = moduleKeys.find(key => key === requestedModule) ?? 'posts';
+const moduleTitle = currentModule === 'links' ? '友链管理' : currentModule === 'site' ? '站点资料' : currentModule === 'design' ? '本站设计' : '写作后台';
 
 /**
  * 模块导航槽位。
@@ -21,10 +26,11 @@ const moduleTitle = currentModule === 'links' ? '友链管理' : currentModule =
  * soon: true 表示占位未开放（不可点击），开放时去掉这个标记并接上路由。
  */
 const modules = [
-  { key: 'posts', label: '文章', href: '/admin', icon: FileText, active: currentModule === 'posts', soon: false },
-  { key: 'links', label: '友链', href: '/admin?m=links', icon: Link, active: currentModule === 'links', soon: false },
-  { key: 'site', label: '站点', href: '/admin?m=site', icon: Globe, active: currentModule === 'site', soon: false },
-  { key: 'moments', label: '朋友圈', href: '/admin?m=moments', icon: MessageCircle, active: false, soon: true },
+  { key: 'design', label: '本站设计', href: '/admin?m=design', icon: Palette, active: currentModule === 'design', soon: false, featured: true },
+  { key: 'posts', label: '文章', href: '/admin', icon: FileText, active: currentModule === 'posts', soon: false, featured: false },
+  { key: 'links', label: '友链', href: '/admin?m=links', icon: Link, active: currentModule === 'links', soon: false, featured: false },
+  { key: 'site', label: '站点', href: '/admin?m=site', icon: Globe, active: currentModule === 'site', soon: false, featured: false },
+  { key: 'moments', label: '朋友圈', href: '/admin?m=moments', icon: MessageCircle, active: false, soon: true, featured: false },
 ];
 ---
 <Admin title={moduleTitle}>
@@ -64,15 +70,17 @@ SESSION_SECRET=一串足够长的随机字符</pre>
   {loggedIn && (
     <div class="adm-shell" id="shell" data-module={currentModule} data-view={currentModule === 'links' ? 'links-list' : 'write'} data-settings="closed" data-list="closed">
       <nav class="adm-rail" aria-label="模块导航">
-        <a class="adm-rail-brand" href="/" title="回到前台" aria-label="回到前台">M</a>
+        <a class="adm-rail-brand" href="/" title="回到前台" aria-label="回到前台">
+          <img src={design.logo} alt={design.siteName} width="32" height="32" />
+        </a>
         <div class="adm-rail-group">
           {modules.map(item => {
             const Icon = item.icon;
             return (
               <a
-                class:list={['adm-rail-item', { 'is-active': item.active, 'is-soon': item.soon }]}
+                class:list={['adm-rail-item', { 'is-active': item.active, 'is-soon': item.soon, 'is-featured': item.featured }]}
                 href={item.soon ? undefined : item.href}
-                title={item.soon ? `${item.label}（尚未开放）` : item.label}
+                title={item.soon ? `${item.label}（尚未开放）` : undefined}
                 aria-current={item.active ? 'page' : undefined}
                 aria-disabled={item.soon ? 'true' : undefined}
                 tabindex={item.soon ? -1 : undefined}
@@ -88,9 +96,11 @@ SESSION_SECRET=一串足够长的随机字符</pre>
           <button class="adm-rail-item" id="theme-toggle" type="button" title="切换明暗主题" aria-label="切换明暗主题">
             <Moon class="adm-moon" size={18} aria-hidden="true" />
             <Sun class="adm-sun" size={18} aria-hidden="true" />
+            <span class="adm-rail-label">主题</span>
           </button>
           <button class="adm-rail-item" id="logout" type="button" title="退出登录" aria-label="退出登录">
             <LogOut size={18} aria-hidden="true" />
+            <span class="adm-rail-label">退出</span>
           </button>
         </div>
       </nav>
@@ -162,18 +172,48 @@ SESSION_SECRET=一串足够长的随机字符</pre>
             <p class="adm-field-msg" id="title-error" role="alert"></p>
             <textarea id="description" class="adm-summary" rows="2" placeholder="一句话介绍这篇文章（可选）" maxlength="240" aria-label="文章摘要"></textarea>
 
-            <div class="adm-toolbar" role="toolbar" aria-label="Markdown 工具栏">
-              <div class="adm-toolbar-group">
-                <button class="adm-tool-btn" type="button" data-wrap="**" title="加粗" aria-label="加粗"><Bold size={16} aria-hidden="true" /></button>
-                <button class="adm-tool-btn" type="button" data-wrap="*" title="斜体" aria-label="斜体"><Italic size={16} aria-hidden="true" /></button>
-                <button class="adm-tool-btn" type="button" data-prefix="## " title="二级标题" aria-label="二级标题"><Heading2 size={16} aria-hidden="true" /></button>
-                <button class="adm-tool-btn" type="button" data-prefix="- " title="无序列表" aria-label="无序列表"><List size={16} aria-hidden="true" /></button>
-                <button class="adm-tool-btn" type="button" data-block="code" title="代码块" aria-label="代码块"><Code size={16} aria-hidden="true" /></button>
+            <div class="adm-ribbon" role="toolbar" aria-label="文字格式">
+              <div class="adm-ribbon-group">
+                <span class="adm-style">
+                  <Pilcrow class="adm-style-glyph" size={13} aria-hidden="true" />
+                  <select id="block-style" aria-label="段落样式" title="段落样式">
+                    <option value="p">正文</option>
+                    <option value="h2">大标题</option>
+                    <option value="h3">小标题</option>
+                  </select>
+                  <ChevronDown class="adm-style-caret" size={13} aria-hidden="true" />
+                </span>
               </div>
-              <span class="adm-toolbar-sep" aria-hidden="true"></span>
-              <div class="adm-toolbar-group">
-                <button class="adm-tool-btn" type="button" data-block="link" title="链接" aria-label="插入链接"><Link2 size={16} aria-hidden="true" /></button>
-                <button class="adm-tool-btn" type="button" id="insert-image" title="上传并插入图片" aria-label="插入图片"><ImagePlus size={16} aria-hidden="true" /></button>
+
+              <span class="adm-ribbon-sep" aria-hidden="true"></span>
+
+              <div class="adm-ribbon-group">
+                <button class="adm-tool-btn" type="button" data-cmd="bold" title="加粗 · Ctrl+B" aria-label="加粗" aria-pressed="false"><Bold size={16} aria-hidden="true" /></button>
+                <button class="adm-tool-btn" type="button" data-cmd="italic" title="斜体 · Ctrl+I" aria-label="斜体" aria-pressed="false"><Italic size={16} aria-hidden="true" /></button>
+                <button class="adm-tool-btn" type="button" data-cmd="underline" title="下划线 · Ctrl+U" aria-label="下划线" aria-pressed="false"><Underline size={16} aria-hidden="true" /></button>
+                <button class="adm-tool-btn" type="button" data-cmd="strike" title="删除线" aria-label="删除线" aria-pressed="false"><Strikethrough size={16} aria-hidden="true" /></button>
+              </div>
+
+              <span class="adm-ribbon-sep" aria-hidden="true"></span>
+
+              <div class="adm-ribbon-group">
+                <button class="adm-tool-btn" type="button" data-cmd="ul" title="无序列表" aria-label="无序列表" aria-pressed="false"><List size={16} aria-hidden="true" /></button>
+                <button class="adm-tool-btn" type="button" data-cmd="ol" title="有序列表" aria-label="有序列表" aria-pressed="false"><ListOrdered size={16} aria-hidden="true" /></button>
+              </div>
+
+              <span class="adm-ribbon-sep" aria-hidden="true"></span>
+
+              <div class="adm-ribbon-group">
+                <button class="adm-tool-btn" type="button" data-cmd="quote" title="引用" aria-label="引用" aria-pressed="false"><Quote size={16} aria-hidden="true" /></button>
+                <button class="adm-tool-btn" type="button" data-cmd="code" title="代码块" aria-label="代码块"><Code size={16} aria-hidden="true" /></button>
+                <button class="adm-tool-btn" type="button" data-cmd="hr" title="分割线" aria-label="分割线"><Minus size={16} aria-hidden="true" /></button>
+              </div>
+
+              <span class="adm-ribbon-sep" aria-hidden="true"></span>
+
+              <div class="adm-ribbon-group">
+                <button class="adm-tool-btn" type="button" data-cmd="link" title="插入链接" aria-label="插入链接"><Link2 size={16} aria-hidden="true" /></button>
+                <button class="adm-tool-btn" type="button" id="insert-image" title="插入图片" aria-label="插入图片"><ImagePlus size={16} aria-hidden="true" /></button>
               </div>
             </div>
 
@@ -186,7 +226,17 @@ SESSION_SECRET=一串足够长的随机字符</pre>
               </button>
             </div>
 
-            <textarea id="body" class="adm-body-area" placeholder="在这里写正文，支持 Markdown…" spellcheck="false" aria-label="文章正文"></textarea>
+            <div
+              id="editor"
+              class="adm-rich"
+              contenteditable="true"
+              role="textbox"
+              aria-multiline="true"
+              aria-label="文章正文"
+              data-placeholder="在这里写正文。选中文字就能加粗、改成标题；插图点工具栏的图片按钮。"
+              data-empty="true"
+              spellcheck="false"
+            ></div>
             <p class="adm-field-msg" id="body-error" role="alert"></p>
             <div class="adm-editor-foot" aria-live="off">
               <span id="word-count">0 字</span>
@@ -239,10 +289,34 @@ SESSION_SECRET=一串足够长的随机字符</pre>
               <p class="adm-field-msg" id="date-error" role="alert"></p>
             </div>
             <div class="adm-field" data-field="cover">
-              <label for="cover">封面路径</label>
-              <input id="cover" type="text" placeholder="/uploads/cover.jpg" autocomplete="off" aria-describedby="cover-hint" />
-              <p class="adm-hint" id="cover-hint">需以 <code>/uploads/</code> 或 <code>/images/</code> 开头，否则不会保存。</p>
+              <div class="adm-field-head">
+                <label for="cover-pick">封面</label>
+                <button class="adm-linkbtn" id="cover-address-toggle" type="button" aria-expanded="false" aria-controls="cover-address">图片地址</button>
+              </div>
+              <div class="adm-cover" id="cover-box" data-state="empty">
+                <img class="adm-cover__img" id="cover-img" alt="封面预览" hidden />
+                <div class="adm-cover__empty" id="cover-empty" aria-hidden="true">
+                  <span class="adm-cover__icon"><ImagePlus size={18} aria-hidden="true" /></span>
+                  <span class="adm-cover__title">上传封面</span>
+                  <span class="adm-cover__sub">拖入图片，或点击选择</span>
+                </div>
+                <div class="adm-cover__busy" id="cover-busy" hidden>
+                  <LoaderCircle class="adm-spin" size={16} aria-hidden="true" />
+                  <span>正在上传…</span>
+                </div>
+                <button class="adm-cover__hit" id="cover-pick" type="button" aria-label="选择封面图片"></button>
+                <div class="adm-cover__bar" id="cover-bar" hidden>
+                  <button class="adm-cover__act" id="cover-replace" type="button">更换</button>
+                  <button class="adm-cover__act is-danger" id="cover-remove" type="button">移除</button>
+                </div>
+              </div>
+              <div class="adm-inline" id="cover-address" hidden>
+                <input id="cover" type="text" placeholder="/uploads/cover.jpg" autocomplete="off" aria-describedby="cover-hint" />
+              </div>
+              <p class="adm-hint" id="cover-hint">JPG / PNG / WebP · 8MB 内 · 建议 16:9</p>
               <p class="adm-field-msg" id="cover-error" role="alert"></p>
+              <button class="adm-btn adm-btn--sm adm-cover-library" id="cover-library" type="button">从媒体库选</button>
+              <input id="cover-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
             </div>
             <div class="adm-field">
               <label for="badge">文章角标</label>
@@ -253,6 +327,7 @@ SESSION_SECRET=一串足够长的随机字符</pre>
           <section class="adm-group">
             <h3>操作</h3>
             <p class="adm-hint" id="save-help">存草稿不会公开；点发布后文章才会出现在前台。</p>
+            <button class="adm-btn adm-btn--sm adm-revision-btn" id="revisions-open" type="button">历史版本</button>
             <div class="adm-public-row" id="public-row" hidden>
               <a id="public-link-2" href="#" target="_blank" rel="noopener">查看已发布文章 ↗</a>
             </div>
@@ -474,6 +549,7 @@ SESSION_SECRET=一串足够长的随机字符</pre>
           <div class="adm-topbar-right">
             <span class="adm-status" id="site-status" role="status" aria-live="polite" data-state="idle">准备就绪</span>
             <div class="adm-actions">
+              <a class="adm-btn adm-btn--quiet" href="/api/backup?download=1" download title="把文章、修订、设计、友链和图片打包成 zip">导出备份</a>
               <a class="adm-btn adm-btn--ghost" href="/links" target="_blank" rel="noopener">查看友链页</a>
               <button class="adm-btn adm-btn--primary" id="site-save" type="button">保存资料</button>
             </div>
@@ -482,9 +558,9 @@ SESSION_SECRET=一串足够长的随机字符</pre>
 
         <section class="adm-site-main" aria-label="站点资料">
           <div class="adm-site-card">
-            <div class="adm-site-preview" id="site-preview-box" hidden>
+            <div class="adm-site-preview" id="site-preview-box" hidden role="button" tabindex="0" title="点一下换一张首页图">
               <img alt="首页图片预览" />
-              <span>首页图片预览</span>
+              <span>首页图片预览 · 点图换一张</span>
             </div>
 
             <div class="adm-site-grid">
@@ -508,11 +584,13 @@ SESSION_SECRET=一串足够长的随机字符</pre>
               </div>
               <div class="adm-field">
                 <label for="site-preview">首页图片</label>
-                <div class="adm-inline">
+                <div class="adm-inline adm-inline--stack">
                   <input id="site-preview" type="text" placeholder="/uploads/home.webp 或 https://..." autocomplete="off" />
                   <button class="adm-btn adm-btn--sm" id="site-preview-upload" type="button">上传</button>
+                  <button class="adm-btn adm-btn--sm adm-btn--quiet" id="site-preview-library" type="button">媒体库</button>
+                  <button class="adm-btn adm-btn--sm adm-btn--quiet" id="site-preview-clear" type="button">清除</button>
                 </div>
-                <p class="adm-hint">建议 16:10、宽 640px 以上，会一起出现在友链页的「本站信息」里。</p>
+                <p class="adm-hint">建议 16:10、宽 640px 以上，会一起出现在友链页的「本站信息」里。点上面的预览图也能直接换。</p>
                 <p class="adm-field-msg" id="site-preview-error" role="alert"></p>
               </div>
             </div>
@@ -533,6 +611,434 @@ SESSION_SECRET=一串足够长的随机字符</pre>
             <input id="site-preview-file" type="file" accept="image/*" hidden />
           </div>
         </section>
+      </>
+      )}
+
+      {currentModule === 'design' && (
+      <>
+        <header class="adm-topbar adm-links-topbar adm-design-topbar">
+          <div class="adm-topbar-left">
+            <a class="adm-design-back" href="/admin" aria-label="回到写作后台" title="回到写作后台">←</a>
+            <span class="adm-pill adm-design-pill" data-state="published">设计</span>
+            <div class="adm-topbar-title-group">
+              <strong>本站设计</strong>
+              <span>预览即时可见，保存后对访客生效</span>
+            </div>
+          </div>
+          <div class="adm-topbar-right">
+            <span class="adm-status" id="design-status" role="status" aria-live="polite" data-state="idle">准备就绪</span>
+            <div class="adm-actions">
+              <button class="adm-btn adm-btn--quiet adm-design-preview-btn" id="design-preview-toggle" type="button" aria-expanded="false" aria-controls="design-preview">
+                <Eye size={15} aria-hidden="true" />预览
+              </button>
+              <button class="adm-btn adm-btn--quiet adm-design-reset" id="design-reset" type="button" hidden>撤销改动</button>
+              <a class="adm-btn adm-btn--ghost adm-design-front" href="/" target="_blank" rel="noopener">查看前台</a>
+              <button class="adm-btn adm-btn--primary" id="design-save" type="button">保存设计</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="adm-site-main adm-design-main">
+          <div class="adm-design-body">
+            <div class="adm-design-editor">
+              <nav class="adm-design-nav" id="design-nav" aria-label="设计分组">
+                <span class="adm-design-set">
+                  <b aria-hidden="true">身份</b>
+                  <a href="#design-brand" data-target="brand" class="is-active">品牌</a>
+                  <a href="#design-hero" data-target="hero">首屏</a>
+                  <a href="#design-profile" data-target="profile">名片</a>
+                  <a href="#design-welcome" data-target="welcome">欢迎卡</a>
+                </span>
+                <span class="adm-design-set">
+                  <b aria-hidden="true">内容</b>
+                  <a href="#design-social" data-target="social">社交<span class="adm-design-badge" data-badge="social" hidden></span></a>
+                  <a href="#design-quotes" data-target="quotes">今日一句<span class="adm-design-badge" data-badge="quotes" hidden></span></a>
+                  <a href="#design-fortunes" data-target="fortunes">今日一签<span class="adm-design-badge" data-badge="fortunes" hidden></span></a>
+                  <a href="#design-art" data-target="art">插画<span class="adm-design-badge" data-badge="art" hidden></span></a>
+                </span>
+                <span class="adm-design-set">
+                  <b aria-hidden="true">站点</b>
+                  <a href="#design-bgm" data-target="bgm">音乐<span class="adm-design-badge" data-badge="songs" hidden></span></a>
+                  <a href="#design-weather" data-target="weather">天气</a>
+                  <a href="#design-footer" data-target="footer">页脚<span class="adm-design-badge" data-badge="filings" hidden></span></a>
+                </span>
+              </nav>
+
+              <div class="adm-design-sections">
+                <p class="adm-design-notice" id="design-notice" hidden>
+                  <CircleAlert size={15} aria-hidden="true" />
+                  <span>还没保存过，当前显示的是代码里的默认配置。改完点右上角「保存设计」才会写入 <code>data/design.json</code>，在那之前前台不会有变化。</span>
+                </p>
+                <section class="adm-design-group" id="design-brand" data-section="brand">
+                  <div class="adm-design-head">
+                    <h2>品牌</h2>
+                    <p>顶栏、标签页、搜索结果里最先被看到的东西。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field">
+                      <label for="d-logo">站点标志</label>
+                      <div class="adm-media-field">
+                        <span class="adm-media-thumb"><img id="d-logo-preview" alt="站点标志预览" width="52" height="52" /></span>
+                        <div class="adm-media-input">
+                          <div class="adm-inline">
+                            <input id="d-logo" type="text" placeholder="/images/avatar-miku.png" autocomplete="off" />
+                            <button class="adm-btn adm-btn--sm" id="d-logo-upload" type="button">上传</button>
+                            <button class="adm-btn adm-btn--sm" id="d-logo-library" type="button">媒体库</button>
+                          </div>
+                          <p class="adm-hint">顶栏左上角那个小图标，正方形最好看。</p>
+                          <p class="adm-field-msg" id="d-logo-error" role="alert"></p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-site-name">站点名字</label>
+                      <input id="d-site-name" type="text" maxlength="40" autocomplete="off" />
+                      <p class="adm-hint">顶栏、页脚、RSS 都用它。</p>
+                      <p class="adm-field-msg" id="d-site-name-error" role="alert"></p>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-tagline">站点标语</label>
+                      <input id="d-tagline" type="text" maxlength="60" autocomplete="off" />
+                      <p class="adm-hint">浏览器标签页显示「站点名 - 这句话」。</p>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-description">站点描述</label>
+                      <textarea id="d-description" rows="2" maxlength="200"></textarea>
+                      <p class="adm-hint">搜索结果、分享卡片里的默认描述。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-hero" data-section="hero">
+                  <div class="adm-design-head">
+                    <h2>首页首屏</h2>
+                    <p>打开首页第一屏，压在大图上的那几行字。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field adm-design-span">
+                      <label for="d-hero-kicker">眉标</label>
+                      <input id="d-hero-kicker" type="text" maxlength="40" autocomplete="off" />
+                      <p class="adm-hint">主标题上方那行小字（现在那句日文），留空就不显示。</p>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-hero-title">主标题第一行</label>
+                      <input id="d-hero-title" type="text" maxlength="40" autocomplete="off" />
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-hero-accent">主标题第二行</label>
+                      <input id="d-hero-accent" type="text" maxlength="40" autocomplete="off" />
+                      <p class="adm-hint">这一行在首页是渐变高亮的；留空就只剩一行标题。</p>
+                    </div>
+                    <div class="adm-field adm-design-span">
+                      <label for="d-hero-lede">副标题</label>
+                      <textarea id="d-hero-lede" rows="2" maxlength="120"></textarea>
+                      <p class="adm-hint">标题下面那行说明，留空不显示。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-profile" data-section="profile">
+                  <div class="adm-design-head">
+                    <h2>名片</h2>
+                    <p>首页左栏那张名片，和文章末尾的作者署名。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field">
+                      <label for="d-avatar">头像</label>
+                      <div class="adm-media-field">
+                        <span class="adm-media-thumb adm-media-thumb--round"><img id="d-avatar-preview" alt="头像预览" width="52" height="52" /></span>
+                        <div class="adm-media-input">
+                          <div class="adm-inline">
+                            <input id="d-avatar" type="text" placeholder="/images/avatar.webp" autocomplete="off" />
+                            <button class="adm-btn adm-btn--sm" id="d-avatar-upload" type="button">上传</button>
+                            <button class="adm-btn adm-btn--sm" id="d-avatar-library" type="button">媒体库</button>
+                          </div>
+                          <p class="adm-hint">名片和关于页都用这一张。</p>
+                          <p class="adm-field-msg" id="d-avatar-error" role="alert"></p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-author-name">昵称</label>
+                      <input id="d-author-name" type="text" maxlength="40" autocomplete="off" />
+                      <p class="adm-hint">名片第一行，也是文章署名。</p>
+                      <p class="adm-field-msg" id="d-author-name-error" role="alert"></p>
+                    </div>
+                    <div class="adm-field adm-design-span">
+                      <label for="d-card-text">名片文案（两行）</label>
+                      <textarea id="d-card-text" rows="2" maxlength="150" placeholder="第一行：热爱代码与二次元 · 长期折腾中&#10;第二行：用文字收藏思考，用代码创造梦想。"></textarea>
+                      <p class="adm-hint">第一行是身份行，第二行是签名；只写一行就只有身份行，第二行留空不显示。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-welcome" data-section="welcome">
+                  <div class="adm-design-head">
+                    <h2>首页欢迎卡</h2>
+                    <p>首页右栏那块「欢迎来到我的小窝」。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field">
+                      <label for="d-welcome-title">标题</label>
+                      <input id="d-welcome-title" type="text" maxlength="60" autocomplete="off" />
+                    </div>
+                    <div class="adm-field adm-design-span">
+                      <label for="d-welcome-text">正文</label>
+                      <textarea id="d-welcome-text" rows="4" maxlength="400"></textarea>
+                      <p class="adm-hint">最多 400 字，留空就整块不显示。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-social" data-section="social">
+                  <div class="adm-design-head">
+                    <h2>社交链接</h2>
+                    <p>显示在名片下方，按这里的顺序排；删光就整排不显示。</p>
+                  </div>
+                  <div class="adm-design-list" data-list="socials">
+                    <div class="adm-design-rows" data-rows="socials"></div>
+                    <button class="adm-list-add" type="button" data-add="socials">
+                      <Plus size={14} aria-hidden="true" />添加一条链接
+                    </button>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-quotes" data-section="quotes">
+                  <div class="adm-design-head">
+                    <h2>今日一句</h2>
+                    <p>左栏那张卡片，按日期每天换一句；一条都不填就用内置的 36 句。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field adm-design-span">
+                      <label for="d-quotes-text">句子列表</label>
+                      <textarea id="d-quotes-text" rows="7" spellcheck="false" placeholder="千里之行，始于足下。 | 《道德经》
+已识乾坤大，犹怜草木青。 | 马一浮
+晚来天欲雪，能饮一杯无。"></textarea>
+                      <p class="adm-hint">一行一句，<code>句子 | 出处</code>；出处可以不写，空行自动忽略。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-fortunes" data-section="fortunes">
+                  <div class="adm-design-head">
+                    <h2>今日一签</h2>
+                    <p>「抽个签」里随机抽的签文；一条都不填就用内置的六支签。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field adm-design-span">
+                      <label for="d-fortunes-text">签文列表</label>
+                      <textarea id="d-fortunes-text" rows="7" spellcheck="false" placeholder="大吉 | 今天适合把喜欢的歌单从头听一遍。
+中吉 | 想见的人会先来找你。
+小吉 | 早点睡，明天再说。"></textarea>
+                      <p class="adm-hint">一行一签，<code>签级 | 签文</code>；只写签文就默认「小吉」，空行自动忽略。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-bgm" data-section="bgm">
+                  <div class="adm-design-head">
+                    <h2>背景音乐</h2>
+                    <p>右下角那个播放器。歌曲 ID 从网易云分享链接里取 <code>song?id=</code> 后面那串数字。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field adm-design-span">
+                      <label for="d-bgm-base">Meting 服务地址</label>
+                      <input id="d-bgm-base" type="text" maxlength="120" autocomplete="off" placeholder="/meting" />
+                      <p class="adm-hint">默认 <code>/meting</code>：线上由 nginx 反代到你自建的 Meting，本地由 vite 代理到 <code>METING_TARGET</code>。要借用别人的服务就填完整地址，比如 <code>https://music.example.com/meting</code>。</p>
+                      <p class="adm-hint" id="d-bgm-url">实际请求：/meting/api?server=netease&amp;type=url&amp;id=…</p>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-bgm-server">音源站</label>
+                      <select id="d-bgm-server">
+                        <option value="netease">网易云音乐</option>
+                        <option value="tencent">QQ 音乐</option>
+                        <option value="kugou">酷狗</option>
+                        <option value="baidu">百度音乐</option>
+                        <option value="kuwo">酷我</option>
+                      </select>
+                      <p class="adm-hint">换站只影响取流地址，ID 也要换成那个站的。</p>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-bgm-type">取流方式</label>
+                      <select id="d-bgm-type">
+                        <option value="url">url（默认）</option>
+                        <option value="id">id</option>
+                        <option value="name">name</option>
+                      </select>
+                      <p class="adm-hint">不知道选哪个就保持 url。</p>
+                    </div>
+                  </div>
+                  <div class="adm-design-list" data-list="songs">
+                    <div class="adm-design-rows" data-rows="songs"></div>
+                    <button class="adm-list-add" type="button" data-add="songs">
+                      <Plus size={14} aria-hidden="true" />添加一首歌
+                    </button>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-art" data-section="art">
+                  <div class="adm-design-head">
+                    <h2>日程卡插画</h2>
+                    <p>「晚上好，早点休息」那张卡底部的图，每次刷新随机挑一张；不填就用内置的八张。</p>
+                  </div>
+                  <div class="adm-design-list" data-list="dayArt">
+                    <div class="adm-design-rows" data-rows="dayArt"></div>
+                    <button class="adm-list-add" type="button" data-add="dayArt">
+                      <Plus size={14} aria-hidden="true" />添加一张图
+                    </button>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-weather" data-section="weather">
+                  <div class="adm-design-head">
+                    <h2>天气</h2>
+                    <p>首页名片顶上那八张横幅图，按访客 IP 定位到他所在城市，再查当地实时天气。</p>
+                  </div>
+                  <div class="adm-design-grid">
+                    <div class="adm-field adm-design-span">
+                      <label for="d-amap-key">高德 Key（Web 服务）</label>
+                      <input id="d-amap-key" type="password" maxlength="64" autocomplete="off" placeholder="已保存，留空则不修改" />
+                      <p class="adm-hint">高德开放平台 → 应用管理 → 添加 Key，服务平台选「Web 服务」。留空保存不会清掉已有的 key；想换就直接覆盖。</p>
+                      <p class="adm-hint" id="d-amap-state"></p>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-weather-city">默认城市</label>
+                      <input id="d-weather-city" type="text" maxlength="20" autocomplete="off" placeholder="杭州" />
+                      <p class="adm-hint">定位不到（内网、境外、接口异常）时用它。</p>
+                    </div>
+                    <div class="adm-field">
+                      <label for="d-weather-adcode">城市 adcode</label>
+                      <input id="d-weather-adcode" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="330100" />
+                      <p class="adm-hint">高德控制台「行政区划查询」能查到，杭州是 330100。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="adm-design-group" id="design-footer" data-section="footer">
+                  <div class="adm-design-head">
+                    <h2>页脚备案</h2>
+                    <p>页脚最下面那行，一条一个备案号；链接留空就只显示文字。</p>
+                  </div>
+                  <div class="adm-design-list" data-list="filings">
+                    <div class="adm-design-rows" data-rows="filings"></div>
+                    <button class="adm-list-add" type="button" data-add="filings">
+                      <Plus size={14} aria-hidden="true" />添加一条备案
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              <input id="d-logo-file" type="file" accept="image/*" hidden />
+              <input id="d-avatar-file" type="file" accept="image/*" hidden />
+            </div>
+
+            <aside class="adm-design-preview" id="design-preview" aria-label="前台预览">
+              <header class="adm-pv-head">
+                <div class="adm-pv-head-text">
+                  <strong>前台预览</strong>
+                  <span>改完即时可见</span>
+                </div>
+                <div class="adm-pv-modes" role="group" aria-label="预览方式">
+                  <button type="button" data-pv-mode="desktop" class="is-active" aria-pressed="true">桌面</button>
+                  <button type="button" data-pv-mode="mobile" aria-pressed="false">手机</button>
+                  <button type="button" id="design-pv-real" aria-pressed="false" title="加载真实首页；显示的是已保存的版本">真页面</button>
+                </div>
+                <button class="adm-pv-refresh" id="design-pv-refresh" type="button" aria-label="刷新真页面" title="刷新真页面" hidden>↻</button>
+                <button class="adm-pv-close" id="design-preview-close" type="button" aria-label="关闭预览">
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </header>
+
+              <div class="adm-pv-stage" data-pv-mode="desktop">
+                <iframe class="adm-pv-frame" id="design-pv-frame" title="真实首页预览" loading="lazy" hidden></iframe>
+                <div class="adm-pv-window">
+                  <div class="adm-pv-chrome" aria-hidden="true">
+                    <i></i><i></i><i></i><em>www.bakamiku.com</em>
+                  </div>
+                  <div class="adm-pv-page">
+                    <div class="adm-pv-region adm-pv-top" data-pv-region="brand">
+                      <span class="adm-pv-logo"><img id="d-logo-live" alt="" width="22" height="22" /></span>
+                      <b data-pv="siteName">站点名字</b>
+                      <span class="adm-pv-nav" aria-hidden="true"><span>文章</span><span>归档</span><span>关于</span></span>
+                    </div>
+
+                    <div class="adm-pv-region adm-pv-hero" data-pv-region="hero" id="design-pv-hero">
+                      <span class="adm-pv-hero-kicker" data-pv="heroKicker"></span>
+                      <b data-pv="heroTitle">在这里，</b>
+                      <b class="adm-pv-hero-accent" data-pv="heroAccent">记录热爱与思考。</b>
+                      <p data-pv="heroLede">欢迎来到我的小站。</p>
+                    </div>
+
+                    <div class="adm-pv-body">
+                    <div class="adm-pv-side">
+
+                    <div class="adm-pv-region adm-pv-profile" data-pv-region="profile">
+                      <span class="adm-pv-avatar"><img id="d-avatar-live" alt="" width="38" height="38" /></span>
+                      <div class="adm-pv-profile-text">
+                        <b data-pv="authorName">昵称</b>
+                        <em data-pv="role">身份行</em>
+                        <span data-pv="motto">签名</span>
+                      </div>
+                    </div>
+
+                    <div class="adm-pv-region adm-pv-social" data-pv-region="social" id="design-pv-socials"></div>
+
+                    <div class="adm-pv-region adm-pv-welcome" data-pv-region="welcome" id="design-pv-welcome">
+                      <b data-pv="welcomeTitle">欢迎来到我的小窝</b>
+                      <p data-pv="welcomeText">欢迎语写在这里。</p>
+                    </div>
+
+                    <div class="adm-pv-region adm-pv-quote" data-pv-region="quotes" id="design-pv-quote">
+                      <span class="adm-pv-quote-title">今日一句</span>
+                      <p data-pv="quoteText">「千里之行，始于足下。」</p>
+                      <em data-pv="quoteFrom">《道德经》</em>
+                    </div>
+
+                    </div>
+
+                    <div class="adm-pv-main" aria-hidden="true">
+                      <div class="adm-pv-card"><i></i><b></b><b class="is-short"></b></div>
+                      <div class="adm-pv-card"><i></i><b></b><b class="is-short"></b></div>
+                      <div class="adm-pv-card"><i></i><b></b><b class="is-short"></b></div>
+                    </div>
+
+                    <div class="adm-pv-rail">
+                      <div class="adm-pv-region adm-pv-day" data-pv-region="art" id="design-pv-day">
+                        <div class="adm-pv-day-head"><b>晚上好，早点休息</b><em data-pv-clock>23:00</em></div>
+                        <div class="adm-pv-day-art" id="design-pv-day-art" data-empty="false"><img id="d-art-live" src={DAY_ART_POOL[0]} alt="" /></div>
+                      </div>
+
+                      <div class="adm-pv-bgm" aria-hidden="true">
+                        <span class="adm-pv-bgm-cover"></span>
+                        <span class="adm-pv-bgm-text"><b>背景音乐</b><em>随机播放 · Meting</em></span>
+                        <i class="adm-pv-bgm-play"></i>
+                      </div>
+
+                      <div class="adm-pv-info" aria-hidden="true">
+                        <b>站点信息</b>
+                        <span></span><span></span><span></span>
+                      </div>
+                    </div>
+                    </div>
+
+                    <div class="adm-pv-region adm-pv-foot-bar" data-pv-region="footer">
+                      <div class="adm-pv-legal" id="design-pv-filings"></div>
+                      <span class="adm-pv-copy">© {new Date().getFullYear()} <em data-pv="siteName">抹茶蓝忆</em></span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <footer class="adm-pv-foot">
+                <span>近似效果，以真实前台为准</span>
+                <a href="/" target="_blank" rel="noopener">打开前台 →</a>
+              </footer>
+            </aside>
+          </div>
+
+          <button class="adm-design-scrim" id="design-scrim" type="button" tabindex="-1" aria-hidden="true" aria-label="关闭预览"></button>
+        </div>
       </>
       )}
 
@@ -567,6 +1073,42 @@ SESSION_SECRET=一串足够长的随机字符</pre>
     </div>
   </dialog>
 
+  {currentModule === 'posts' && (
+  <dialog class="adm-dialog adm-revision-dialog" id="revision-dialog">
+    <div class="adm-dialog-body">
+      <h2>历史版本</h2>
+      <p>每次保存前的旧版本都在这里，每篇最多留 20 份。恢复前会先给当前版本留一份，恢复错了还能再回来。</p>
+      <div class="adm-revision-list" id="revision-list"></div>
+      <p class="adm-revision-empty" id="revision-empty" hidden>这篇文章还没有历史版本。保存一次之后，改动前的版本就会出现在这里。</p>
+    </div>
+    <div class="adm-dialog-actions">
+      <button class="adm-btn adm-btn--ghost" type="button" id="revision-close">关闭</button>
+    </div>
+  </dialog>
+  )}
+
+  {currentModule === 'posts' && (
+  <dialog class="adm-dialog adm-link-dialog" id="insert-link-dialog">
+    <div class="adm-dialog-body">
+      <h2 id="insert-link-title">插入链接</h2>
+      <div class="adm-field">
+        <label for="insert-link-text">显示文字</label>
+        <input id="insert-link-text" type="text" autocomplete="off" maxlength="120" placeholder="读者看到的字，留空就用地址" />
+      </div>
+      <div class="adm-field">
+        <label for="insert-link-url">链接地址</label>
+        <input id="insert-link-url" type="text" autocomplete="off" placeholder="https://example.com" />
+        <p class="adm-field-msg" id="insert-link-error" role="alert"></p>
+      </div>
+      <p class="adm-hint">先选中正文里的字再点链接按钮，文字会自动带过来。</p>
+    </div>
+    <div class="adm-dialog-actions">
+      <button class="adm-btn adm-btn--ghost" type="button" id="insert-link-cancel">取消</button>
+      <button class="adm-btn adm-btn--primary" type="button" id="insert-link-confirm">插入</button>
+    </div>
+  </dialog>
+  )}
+
   {ready && !loggedIn && <script is:inline>
     document.querySelector('#login-form')?.addEventListener('submit', async event => {
       event.preventDefault();
@@ -595,7 +1137,23 @@ SESSION_SECRET=一串足够长的随机字符</pre>
       }
     });
   </script>}
+  <dialog class="adm-dialog adm-media-dialog" id="media-dialog">
+    <div class="adm-dialog-body">
+      <h2>媒体库</h2>
+      <p id="media-hint">点一张图，填到刚才那个图片位。上传过的东西都在这里，不用重复传。</p>
+      <div class="adm-media-grid" id="media-grid" aria-busy="false"></div>
+      <p class="adm-media-empty" id="media-empty" hidden>还没有上传过图片。先点「上传」传一张，之后就能在这里重复使用。</p>
+    </div>
+    <div class="adm-dialog-actions">
+      <span class="adm-media-count" id="media-count"></span>
+      <button class="adm-btn adm-btn--ghost" type="button" id="media-close">关闭</button>
+    </div>
+  </dialog>
+
+  <!-- 媒体库脚本要在各模块脚本之前加载，模块里用 window.AdminMedia.open() 打开 -->
+  {loggedIn && <script is:inline src="/admin-media.js"></script>}
   {loggedIn && currentModule === 'posts' && <script is:inline src="/admin.js"></script>}
   {loggedIn && currentModule === 'links' && <script is:inline src="/admin-links.js"></script>}
   {loggedIn && currentModule === 'site' && <script is:inline src="/admin-site.js"></script>}
+  {loggedIn && currentModule === 'design' && <script is:inline src="/admin-design.js"></script>}
 </Admin>

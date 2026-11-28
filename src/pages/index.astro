@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import PostCard from '../components/PostCard.astro';
-import ProfileColumn from '../components/ProfileColumn.astro';
-import SiteSidebar from '../components/SiteSidebar.astro';
+import SidebarShell from '../layouts/SidebarShell.astro';
 import { getCategories, getPosts, resolveCategory } from '../lib/posts';
+import { getDesign } from '../lib/design';
 import { config } from '../config';
+const design = await getDesign();
 const categories = await getCategories();
 const posts = await getPosts();
 const requestedCategory = Astro.url.searchParams.get('category') || '';
@@ -33,25 +34,21 @@ const latestPost = posts[0];
 const latestLabel = latestPost ? latestPost.date.replace(/-/g, '.') : '—';
 ---
 <Base title="首页">
-  <section class="hero hero-illustrated"><div class="hero-art" aria-hidden="true"><picture><source media="(max-width: 600px) and (orientation: portrait)" srcset="/images/hero-spring-portrait.webp" width="600" height="941" /><img src="/images/hero-spring.webp" alt="" width="1671" height="941" fetchpriority="high" /></picture></div><div class="shell hero-content"><span class="hero-kicker">{config.site.kicker}</span><h1>在这里，<br /><span class="hero-title-accent">记录热爱与思考。</span></h1><p class="hero-lede">欢迎来到 BaKaMiku 的个人博客。<br class="hero-copy-break" />写代码，也写喜欢的世界。</p><div class="hero-actions"><a class="primary-button" href="#articles">开始阅读 <span aria-hidden="true">→</span></a><a class="hero-ghost" href="/about">关于我 <span aria-hidden="true">↗</span></a></div><div class="hero-stats"><div class="hero-stat"><b>{posts.length}</b><span>篇文章</span></div><div class="hero-stat"><b>{categories.length}</b><span>个分类</span></div><div class="hero-stat"><b>{latestLabel}</b><span>最近更新</span></div></div></div><a class="hero-scroll" href="#articles" aria-label="向下阅读文章"><span>向下，发现更多</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></a></section>
-  <div id="articles" class="shell home-grid">
-    <ProfileColumn />
-    <div class="main-column">
-      <nav class="home-filters" aria-label="筛选文章">
-        <a class:list={[{ active: !category && !tag }]} aria-current={!category && !tag ? 'page' : undefined} data-category="" href="/#articles">全部 <span>{posts.length}</span></a>
-        {categories.map(item => <a class:list={[{ active: category === item }]} aria-current={category === item ? 'page' : undefined} data-category={item} href={`/?category=${encodeURIComponent(item)}#articles`}>{item} <span>{posts.filter(post => post.category === item).length}</span></a>)}
-      </nav>
-      <div class="post-grid home-post-grid" data-page-size={pageSize}>{posts.map(post => <PostCard post={post} hidden={!visibleSlugs.has(post.slug)} />)}</div>
-      <div class="empty-state" data-home-empty hidden={filteredPosts.length > 0}>还没有符合条件的文章。<a href="/#articles">查看全部文章</a></div>
-      <nav class="home-pagination" aria-label="文章分页" data-home-pagination hidden={filteredPosts.length <= pageSize}>
-        <a href={homeHref(Math.max(1, currentPage - 1))} data-page-step="-1" aria-label="上一页" aria-disabled={currentPage <= 1}>上一页</a>
-        <div class="home-pagination__pages">{pageNumbers.map(number => <a href={homeHref(number)} data-page={number} aria-label={`第 ${number} 页`} aria-current={number === currentPage ? 'page' : undefined} class:list={[{ active: number === currentPage }]}>{number}</a>)}</div>
-        <span class="home-pagination__summary">第 <b data-page-current>{currentPage}</b> / <span data-page-count>{pageCount}</span> 页</span>
-        <a href={homeHref(Math.min(pageCount, currentPage + 1))} data-page-step="1" aria-label="下一页" aria-disabled={currentPage >= pageCount}>下一页</a>
-      </nav>
-    </div>
-    <SiteSidebar />
-  </div>
+  <section class="hero hero-illustrated"><div class="hero-art" aria-hidden="true"><picture><source media="(max-width: 600px) and (orientation: portrait)" srcset="/images/hero-spring-portrait.webp" width="600" height="941" /><img src="/images/hero-spring.webp" alt="" width="1671" height="941" fetchpriority="high" /></picture></div><div class="shell hero-content">{design.heroKicker && <span class="hero-kicker">{design.heroKicker}</span>}<h1>{design.heroTitle}{design.heroAccent && <><br /><span class="hero-title-accent">{design.heroAccent}</span></>}</h1>{design.heroLede && <p class="hero-lede">{design.heroLede}</p>}<div class="hero-actions"><a class="primary-button" href="#articles">开始阅读 <span aria-hidden="true">→</span></a><a class="hero-ghost" href="/about">关于我 <span aria-hidden="true">↗</span></a></div><div class="hero-stats"><div class="hero-stat"><b>{posts.length}</b><span>篇文章</span></div><div class="hero-stat"><b>{categories.length}</b><span>个分类</span></div><div class="hero-stat"><b>{latestLabel}</b><span>最近更新</span></div></div></div><a class="hero-scroll" href="#articles" aria-label="向下阅读文章"><span>向下，发现更多</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></a></section>
+  <SidebarShell id="articles">
+    <nav class="home-filters" aria-label="筛选文章">
+      <a class:list={[{ active: !category && !tag }]} aria-current={!category && !tag ? 'page' : undefined} data-category="" href="/#articles">全部 <span>{posts.length}</span></a>
+      {categories.map(item => <a class:list={[{ active: category === item }]} aria-current={category === item ? 'page' : undefined} data-category={item} href={`/?category=${encodeURIComponent(item)}#articles`}>{item} <span>{posts.filter(post => post.category === item).length}</span></a>)}
+    </nav>
+    <div class="post-grid home-post-grid" data-page-size={pageSize}>{posts.map(post => <PostCard post={post} hidden={!visibleSlugs.has(post.slug)} />)}</div>
+    <div class="empty-state" data-home-empty hidden={filteredPosts.length > 0}>还没有符合条件的文章。<a href="/#articles">查看全部文章</a></div>
+    <nav class="home-pagination" aria-label="文章分页" data-home-pagination hidden={filteredPosts.length <= pageSize}>
+      <a href={homeHref(Math.max(1, currentPage - 1))} data-page-step="-1" aria-label="上一页" aria-disabled={currentPage <= 1}>上一页</a>
+      <div class="home-pagination__pages">{pageNumbers.map(number => <a href={homeHref(number)} data-page={number} aria-label={`第 ${number} 页`} aria-current={number === currentPage ? 'page' : undefined} class:list={[{ active: number === currentPage }]}>{number}</a>)}</div>
+      <span class="home-pagination__summary">第 <b data-page-current>{currentPage}</b> / <span data-page-count>{pageCount}</span> 页</span>
+      <a href={homeHref(Math.min(pageCount, currentPage + 1))} data-page-step="1" aria-label="下一页" aria-disabled={currentPage >= pageCount}>下一页</a>
+    </nav>
+  </SidebarShell>
 </Base>
 
 <script>

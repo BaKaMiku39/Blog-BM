@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import matter from 'gray-matter';
 import { renderArticle } from './article';
+import { snapshotPost } from './revisions';
 
 const defaultCategories = ['技术笔记', '项目', '动漫', '碎碎念'];
 export type Category = string;
@@ -147,6 +148,10 @@ export async function savePost(input: unknown): Promise<Post> {
   const contentFields = ['title', 'description', 'body', 'category', 'tags', 'date', 'cover', 'badge'] as const;
   const contentChanged = existing && contentFields.some(field => JSON.stringify(existing[field]) !== JSON.stringify(post[field]));
   post.updatedAt = existing && !existing.draft && contentChanged ? new Date().toISOString() : existing?.updatedAt || '';
+  // 覆盖旧文章前留一份修订，写错了能在后台恢复；修订失败不挡保存
+  if (existing) {
+    try { await snapshotPost(slug); } catch { /* 磁盘/权限问题不该让文章存不进去 */ }
+  }
   await fs.mkdir(dataDir, { recursive: true });
   const source = matter.stringify(`${body}\n`, {
     title: post.title, description: post.description, category: post.category,
@@ -162,6 +167,8 @@ export async function savePost(input: unknown): Promise<Post> {
 
 export async function deletePost(slug: string): Promise<void> {
   if (!validSlug.test(slug)) throw new Error('文章 ID 无效');
+  // 删掉之前把最后一版留在修订里，误删还能找回；修订失败不挡删除
+  try { await snapshotPost(slug, { deleted: true }); } catch { /* 忽略 */ }
   await fs.unlink(path.join(dataDir, `${slug}.md`));
 }
 

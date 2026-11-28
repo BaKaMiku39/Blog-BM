@@ -1,0 +1,36 @@
+---
+/**
+ * 三栏骨架：左名片 / 中栏 / 右栏。
+ *
+ * 页面只往 <slot /> 里塞内容，标签名与三块的顺序由这里保证——
+ * `.home-grid` 靠 `> .profile-column` / `> .main-column` / `> .sidebar`
+ * 三个直接子选择器定位，抄错顺序或换标签就会散架。
+ *
+ * 栏宽、断点、各档隐藏规则见 global.css 的 `.home-grid` 段；
+ * 这里只管结构，不写任何页面样式。
+ */
+import ProfileColumn from '../components/ProfileColumn.astro';
+import SiteSidebar from '../components/SiteSidebar.astro';
+
+interface Props {
+  /** 外层锚点，如首页的 #articles */
+  id?: string;
+  /** 页面级 grid 修饰类，如 articles-grid（只管中栏节奏与下边距） */
+  gridClass?: string;
+  /** 中栏修饰类，如 articles-page */
+  pageClass?: string;
+  /** 同页出现多份统计卡时用于区分 aria-labelledby，普通页面不用传 */
+  statsTitleId?: string;
+}
+
+const { id, gridClass, pageClass, statsTitleId } = Astro.props;
+---
+<div id={id} class:list={['shell', 'home-grid', gridClass]}>
+  <ProfileColumn />
+
+  <div class:list={['main-column', pageClass]}>
+    <slot />
+  </div>
+
+  <SiteSidebar statsTitleId={statsTitleId} />
+</div>

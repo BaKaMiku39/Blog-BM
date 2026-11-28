@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import SidebarShell from '../layouts/SidebarShell.astro';
+import { getDesign } from '../lib/design';
+import ArticleTabs from '../components/ArticleTabs.astro';
+import { getCategories, getPosts } from '../lib/posts';
+import { BookOpenText, CodeXml, Gamepad2, Rocket } from '@lucide/astro';
+
+const design = await getDesign();
+const posts = await getPosts();
+const categories = await getCategories();
+const items = categories
+  .map(name => {
+    const list = posts.filter(post => post.category === name);
+    return { name, count: list.length, latest: list[0] };
+  })
+  .filter(item => item.count > 0)
+  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'));
+
+const iconFor = (name: string) => (
+  name === '技术笔记' ? CodeXml :
+  name === '项目' ? Rocket :
+  name === '动漫' ? Gamepad2 :
+  BookOpenText
+);
+---
+<Base title="分类" description={`按大类浏览 ${design.siteName} 的文章。`}>
+  <SidebarShell gridClass="categories-grid" pageClass="categories-page">
+    <div class="page-intro">
+      <span class="eyebrow">CATEGORIES</span>
+      <h1>分类</h1>
+      <p>{items.length} 个大类，共 {posts.length} 篇文章。</p>
+    </div>
+
+    <ArticleTabs active="categories" />
+
+    <div class="category-grid">
+      {items.map(item => {
+        const Icon = iconFor(item.name);
+        return (
+          <a class="category-card" href={`/articles?category=${encodeURIComponent(item.name)}`}>
+            <span class="category-card__icon"><Icon size={22} aria-hidden="true" /></span>
+            <span class="category-card__head">
+              <strong>{item.name}</strong>
+              <small>{item.count} 篇</small>
+            </span>
+            {item.latest && <span class="category-card__latest">最新：{item.latest.title}</span>}
+          </a>
+        );
+      })}
+    </div>
+
+    {items.length === 0 && <div class="empty-state"><p>还没有文章。</p><a href="/">回首页</a></div>}
+  </SidebarShell>
+</Base>

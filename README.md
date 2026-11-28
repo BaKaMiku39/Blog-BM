@@ -38,6 +38,8 @@ npm run dev               # http://localhost:4321
 
 播放器不含音频文件，所有歌都走 `/meting/api?server=netease&type=url&id=<ID>`。`/meting` **不属于本项目**，它是 Meting-API —— 把网易云、QQ 音乐等平台的播放地址和歌词统一成一个 URL 的中间层，需要自己架。
 
+> 不想自己架？接口前缀支持外借：`.env` 里设 `PUBLIC_METING_BASE=https://别人的域名/meting`，播放器和歌词请求就会打到那台服务器，跨域已允许。完整说明见 [`docs/meting-bgm/README.md`](docs/meting-bgm/README.md)，里面还附带一份 59 首的现成歌单。
+
 本站用的是 **[mikus-loli/Meting-API](https://github.com/mikus-loli/Meting-API)**（`xizeyoupan/Meting-API` 的 fork，上游是 [metowolf/Meting-API](https://github.com/metowolf/Meting-API)）。它带管理后台、Cookie 管理和自动续期，配好 cookie 之后 VIP 曲目也能出完整音频，不会三十秒就断。部署、cookie 怎么填、反代要注意什么，都以该仓库的 README 为准。
 
 最省事的起法（和本站线上一致）：

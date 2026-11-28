@@ -124,8 +124,10 @@
   opacity: .58;
   line-height: 1;
 }
-/* 反光：hover 时一条窄亮带从左扫到右（跟时间名片同一种做法，别用整层白纱） */
-.journal-card__art-sheen {
+/* 反光：hover 时一条窄亮带从左扫到右（跟时间名片同一种做法，别用整层白纱）
+   手绘封面用 __art-sheen，实拍封面用 __photo-sheen，动画参数一致 */
+.journal-card__art-sheen,
+.journal-card__photo-sheen {
   position: absolute;
   top: -20%;
   bottom: -20%;
@@ -143,6 +145,19 @@
   opacity: 0;
   mix-blend-mode: screen;
   transition: transform 1.05s cubic-bezier(.3, .55, .3, 1), opacity .35s ease;
+}
+/* 照片本身已经很亮很杂，screen 叠 0.6 白几乎看不出，所以收窄亮核、提峰值，
+   并把扫过时间放慢到 1.15s，让它像一道掠过的光而不是一层白纱 */
+.journal-card__photo-sheen {
+  width: 46%;
+  transition: transform 1.15s cubic-bezier(.32, .55, .3, 1), opacity .3s ease;
+  background: linear-gradient(100deg,
+    transparent 0%,
+    #ffffff26 14%,
+    #ffffff8a 34%,
+    #ffffffe0 52%,
+    #ffffff66 68%,
+    transparent 100%);
 }
 /* 文章卡角标 —— 挂在卡片左上角的一枚御守（2026-11-04 12:35 定稿）
    樱花珐琅扣 + 竖排纸牌 + 梅结细流苏，全是矢量。
@@ -337,12 +352,16 @@
 :root[data-theme='dark'] .journal-card__art-sheen {
   background: linear-gradient(100deg, transparent 0%, #ffffff26 26%, #ffffff45 47%, #ffffff14 66%, transparent 100%);
 }
+:root[data-theme='dark'] .journal-card__photo-sheen {
+  background: linear-gradient(100deg, transparent 0%, #ffffff1f 26%, #ffffff3d 47%, #ffffff14 66%, transparent 100%);
+}
 :root[data-theme='dark'] .journal-card__badge { color: #e9d7e6; }
 @media (hover: hover) and (pointer: fine) {
   .journal-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px #4568931c; border-color: var(--card-accent); }
   .journal-card:hover .journal-card__cover > img { transform: scale(1.03); }
   .journal-card:hover .journal-card__art-mark { transform: rotate(-8deg) translate(-4px, -4px); opacity: .22; }
-  .journal-card:hover .journal-card__art-sheen { opacity: 1; transform: translateX(320%) rotate(5deg); }
+  .journal-card:hover .journal-card__art-sheen,
+  .journal-card:hover .journal-card__photo-sheen { opacity: 1; transform: translateX(320%) rotate(5deg); }
   .journal-card:hover .journal-card__title { color: var(--blue); }
   .journal-card:hover .journal-card__read svg { transform: translate(2px, -2px); }
 }
@@ -357,7 +376,8 @@
   .journal-card__art-mark svg { width: 108px; height: 108px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .journal-card, .journal-card__cover > img, .journal-card__art-mark, .journal-card__art-sheen, .journal-card__title, .journal-card__read svg { transition: none; }
+  .journal-card, .journal-card__cover > img, .journal-card__art-mark, .journal-card__art-sheen, .journal-card__photo-sheen, .journal-card__title, .journal-card__read svg { transition: none; }
   .journal-card:hover, .journal-card:active, .journal-card:hover .journal-card__cover > img, .journal-card:hover .journal-card__art-mark, .journal-card:hover .journal-card__read svg { transform: none; }
-  .journal-card:hover .journal-card__art-sheen { opacity: 0; transform: translateX(-80%) rotate(5deg); }
+  .journal-card:hover .journal-card__art-sheen,
+  .journal-card:hover .journal-card__photo-sheen { opacity: 0; transform: translateX(-80%) rotate(5deg); }
 }

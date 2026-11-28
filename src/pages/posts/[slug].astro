@@ -7,6 +7,7 @@ import { getExcerpt } from '../../lib/excerpt';
 import { absoluteUrl, siteOrigin } from '../../lib/site';
 import { isAdmin } from '../../lib/auth';
 import { config } from '../../config';
+import { getDesign } from '../../lib/design';
 const admin = isAdmin(Astro);
 const post = await getPost(Astro.params.slug || '', admin);
 if (!post) return Astro.redirect('/404');
@@ -17,6 +18,7 @@ const categories = [...new Set(allPosts.map(item => item.category))];
 const description = post.description.trim() || getExcerpt(post.body);
 const origin = siteOrigin(Astro.request, Astro.url);
 const pageUrl = absoluteUrl(Astro.url.pathname, origin);
+const design = await getDesign();
 const coverUrl = absoluteUrl(post.cover || config.site.ogImage, origin);
 const published = post.publishedAt || post.date;
 const modified = post.updatedAt || published;
@@ -33,8 +35,8 @@ const jsonLd = {
   articleSection: post.category,
   keywords: post.tags.join(', '),
   inLanguage: config.site.locale,
-  author: { '@type': 'Person', name: config.site.author.name, url: absoluteUrl('/about', origin) },
-  publisher: { '@type': 'Organization', name: config.site.name, logo: { '@type': 'ImageObject', url: absoluteUrl(config.site.author.avatar, origin) } },
+  author: { '@type': 'Person', name: design.authorName, url: absoluteUrl('/about', origin) },
+  publisher: { '@type': 'Organization', name: design.siteName, logo: { '@type': 'ImageObject', url: absoluteUrl(design.avatar, origin) } },
 };
 ---
 <Base

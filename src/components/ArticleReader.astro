@@ -7,7 +7,21 @@ import type { Post } from '../lib/posts';
 import WelcomeCard from './WelcomeCard.astro';
 import QuoteCard from './QuoteCard.astro';
 import { config } from '../config';
+import { getDesign } from '../lib/design';
+import { bannerWeather } from '../lib/banner';
 import '../styles/article-reader.css';
+
+/** 作者署名以后台「本站设计」为准 */
+const design = await getDesign();
+
+/** 左栏作者卡的头图跟首页名片同款：按访客城市取晴/云/雨/雪横幅 */
+let socketIp = '';
+try {
+  socketIp = Astro.clientAddress;
+} catch {
+  socketIp = '';
+}
+const weather = await bannerWeather(design, Astro.request, socketIp);
 
 interface Props {
   post: Post;
@@ -39,7 +53,7 @@ const authorTags = categories.slice(0, 4);
         <div class="reader-body">
           {post.cover && <div class="article-cover" aria-hidden="true"><img src={post.cover} alt="" /></div>}
           <div class="prose" set:html={html} />
-          <footer class="article-footer"><div class="tag-list">{post.tags.map(tag => <a href={`/articles?q=${encodeURIComponent(tag)}`}>#{tag}</a>)}</div><a href="/articles">继续阅读 →</a></footer>
+          <footer class="article-footer"><div class="tag-list">{post.tags.map(tag => <a href={`/articles?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}</div><a href="/articles">继续阅读 →</a></footer>
         </div>
       </div>
     </div>
@@ -79,10 +93,10 @@ const authorTags = categories.slice(0, 4);
 
   <aside class="reader-author" aria-label="作者">
     <div class="author-card">
-      <div class="author-banner" aria-hidden="true"><img src="/images/hero-spring-portrait.webp" alt="" width="600" height="941" loading="lazy" decoding="async" /></div>
-      <img class="author-avatar" src={config.site.author.avatar} alt={`${config.site.author.name} 的头像`} width="60" height="60" />
-      <h2>{config.site.author.name}</h2>
-      <p>{config.site.author.role}</p>
+      <div class="author-banner" aria-hidden="true" data-weather={weather.kind}><img class="profile-banner__img profile-banner__img--day" src={`/images/banner-${weather.kind}-day.webp`} alt="" width="560" height="220" loading="lazy" decoding="async" /><img class="profile-banner__img profile-banner__img--night" src={`/images/banner-${weather.kind}-night.webp`} alt="" width="560" height="220" loading="lazy" decoding="async" /></div>
+      <img class="author-avatar" src={design.avatar} alt={`${design.authorName} 的头像`} width="60" height="60" />
+      <h2>{design.authorName}</h2>
+      {design.role && <p>{design.role}</p>}
       <div class="author-stats">
         <div><b>{total}</b><span>篇文章</span></div>
         <div><b>{categories.length || 4}</b><span>个分类</span></div>

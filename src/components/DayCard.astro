@@ -3,19 +3,25 @@ import { Moon, Sun } from '@lucide/astro';
 import { readClock } from '../lib/clock';
 import { almanacLabel } from '../lib/almanac';
 import { dayArtOfTheDay } from '../lib/dayart';
+import { getDesign } from '../lib/design';
 
 interface Props {
   image?: string;
   imageAlt?: string;
 }
 
-const { image = dayArtOfTheDay(), imageAlt = '' } = Astro.props;
+// 插画池以后台「本站设计 → 日程卡插画」为准，留空用 lib/dayart 的内置图
+const design = await getDesign();
+const artPool = design.dayArt;
+const randomArt = () => (artPool.length ? artPool[Math.floor(Math.random() * artPool.length)] : dayArtOfTheDay());
+
+const { image = randomArt(), imageAlt = '' } = Astro.props;
 const clock = readClock();
 const daylight = clock.hour >= 6 && clock.hour < 18;
 const night = clock.hour >= 23 || clock.hour < 5;
 const almanac = almanacLabel();
 ---
-<section class="day-card" data-day-card data-daylight={String(daylight)} data-night={String(night)} aria-label="当前时间与问候">
+<section class="day-card" data-day-card data-day-art-pool={JSON.stringify(artPool)} data-daylight={String(daylight)} data-night={String(night)} aria-label="当前时间与问候">
   <i class="day-card__deco" data-deco-slot="daycard" aria-hidden="true"></i>
   <div class="day-card__head">
     <p class="day-card__greet"><span data-day-greet>{clock.greeting}</span><span data-day-line>，{clock.line}</span></p>
@@ -50,6 +56,15 @@ const almanac = almanacLabel();
     const date = field('date');
     const almanac = field('almanac');
     const art = card.querySelector<HTMLImageElement>('[data-day-art]');
+    // 后台配了插画池就只从池子里抽，没配才用内置图
+    let artPool: string[] = [];
+    try {
+      const parsed = JSON.parse(card.dataset.dayArtPool || '[]');
+      if (Array.isArray(parsed)) artPool = parsed.filter((item): item is string => typeof item === 'string');
+    } catch {
+      artPool = [];
+    }
+    const nextArt = () => (artPool.length ? artPool[Math.floor(Math.random() * artPool.length)] : dayArtOfTheDay());
     let painted = '';
     let paintedDate = '';
 
@@ -68,7 +83,7 @@ const almanac = almanacLabel();
         date.textContent = clock.date;
         almanac.textContent = almanacLabel();
         // 跨零点才换一张新的
-        if (art && dateChanged) art.src = dayArtOfTheDay();
+        if (art && dateChanged) art.src = nextArt();
         card.dataset.daylight = String(clock.hour >= 6 && clock.hour < 18);
         card.dataset.night = String(clock.hour >= 23 || clock.hour < 5);
       }

@@ -1,0 +1,1290 @@
+/* 后台「本站设计」模块：编辑器、分组导航、前台预览。由 Admin.astro 引入。 */
+
+/* ---------- 本站设计 ---------- */
+
+/* 页面容器：左边改参数，右边看效果 */
+.adm-design-main {
+  padding: var(--adm-s4) var(--adm-s5) var(--adm-s6);
+  background: var(--adm-bg);
+}
+
+.adm-design-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 384px;
+  gap: var(--adm-s5);
+  align-items: start;
+  width: 100%;
+  max-width: 1180px;
+}
+
+.adm-design-editor {
+  display: grid;
+  gap: var(--adm-s3);
+  min-width: 0;
+}
+
+/* 分组导航：滚动时吸顶，点一下跳到对应分组 */
+.adm-design-nav {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: var(--adm-s1) 0 var(--adm-s2);
+  overflow-x: auto;
+  background: var(--adm-bg);
+  /* 吸顶时补一条向上延伸的底色，挡住从缝里露出来的卡片文字 */
+  box-shadow: 0 -20px 0 var(--adm-bg);
+  scrollbar-width: none;
+}
+
+.adm-design-nav::-webkit-scrollbar {
+  display: none;
+}
+
+/* 二级目录：身份 / 内容 / 站点 三簇，簇内是具体分组 */
+.adm-design-set {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.adm-design-set + .adm-design-set {
+  margin-left: 8px;
+}
+
+.adm-design-set > b {
+  margin-right: 3px;
+  color: var(--adm-ink-3);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.adm-design-nav a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--adm-r-pill);
+  color: var(--adm-ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.adm-design-nav a:hover {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+}
+
+.adm-design-nav a.is-active {
+  border-color: var(--adm-line);
+  background: var(--adm-surface);
+  color: var(--adm-brand);
+  font-weight: 500;
+  box-shadow: var(--adm-shadow-1);
+}
+
+/* 分组徽标：这个分组自定义了几条；0 条时隐藏，不占位 */
+.adm-design-badge {
+  min-width: 16px;
+  height: 16px;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: var(--adm-r-pill);
+  background: var(--adm-brand-soft);
+  color: var(--adm-brand);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.adm-design-nav a.is-active .adm-design-badge {
+  background: var(--adm-brand);
+  color: #fff;
+}
+
+/* 首次进入：还没写过 data/design.json，用的是代码里的默认配置 */
+.adm-design-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--adm-warn-soft);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-warn-soft);
+  color: var(--adm-warn);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.adm-design-notice[hidden] {
+  display: none;
+}
+
+.adm-design-notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.adm-design-notice code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 11.5px;
+}
+
+.adm-design-sections {
+  display: grid;
+  gap: var(--adm-s3);
+}
+
+.adm-design-group {
+  display: grid;
+  gap: var(--adm-s4);
+  padding: var(--adm-s4) var(--adm-s5) var(--adm-s5);
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r-lg);
+  background: var(--adm-surface);
+  /* 导航可能换行，高度由脚本量出来写进 --adm-nav-h */
+  scroll-margin-top: calc(var(--adm-nav-h, 44px) + 8px);
+}
+
+/* 分组标题用分隔线和正文拉开层次，五个组一眼能扫过去 */
+.adm-design-head {
+  display: grid;
+  gap: 2px;
+  padding-bottom: var(--adm-s3);
+  border-bottom: 1px solid var(--adm-line);
+}
+
+.adm-design-head h2 {
+  margin: 0;
+  color: var(--adm-ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.adm-design-head p {
+  margin: 0;
+  color: var(--adm-ink-3);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.adm-design-head code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--adm-surface-2);
+  color: var(--adm-ink-2);
+  font-family: var(--adm-mono);
+  font-size: 11px;
+}
+
+.adm-design-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--adm-s4) var(--adm-s5);
+}
+
+.adm-design-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.adm-design-span {
+  grid-column: 1 / -1;
+}
+
+.adm-design-grid .adm-field {
+  margin-bottom: 0;
+  gap: 6px;
+}
+
+.adm-design-grid .adm-field > label {
+  color: var(--adm-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.adm-design-grid input[type='text'],
+.adm-design-grid textarea {
+  height: 34px;
+  font-size: 13px;
+}
+
+.adm-design-grid textarea {
+  height: auto;
+  padding: 7px 9px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+/* 图片字段：缩略图和输入框同高起步，不再上下参差 */
+.adm-media-field {
+  display: flex;
+  gap: var(--adm-s3);
+  align-items: flex-start;
+}
+
+.adm-media-thumb {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-surface-2);
+}
+
+.adm-media-thumb--round {
+  border-radius: var(--adm-r-pill);
+}
+
+.adm-media-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-media-thumb img:not([src]) {
+  visibility: hidden;
+}
+
+.adm-media-input {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.adm-media-input .adm-btn--sm {
+  height: 34px;
+  padding: 0 12px;
+}
+
+/* ---------- 右侧实时预览 ---------- */
+
+.adm-design-preview {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - var(--adm-topbar) - var(--adm-s6));
+  overflow: hidden;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r-lg);
+  background: var(--adm-surface);
+  box-shadow: var(--adm-shadow-1);
+}
+
+.adm-pv-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--adm-line);
+}
+
+.adm-pv-head-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.adm-pv-head strong {
+  color: var(--adm-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.adm-pv-head-text span {
+  color: var(--adm-ink-3);
+  font-size: 10px;
+}
+
+.adm-pv-modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--adm-surface-2);
+}
+
+.adm-pv-modes button {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--adm-ink-2);
+  font-size: 11px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.adm-pv-modes button.is-active {
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font-weight: 500;
+  box-shadow: var(--adm-shadow-1);
+}
+
+/* 抽屉模式下才需要显式关闭 */
+.adm-pv-close {
+  display: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-left: 2px;
+  place-items: center;
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-ink-2);
+}
+
+.adm-pv-refresh {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-ink-2);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.adm-pv-refresh:hover {
+  background: var(--adm-surface-2);
+  color: var(--adm-ink);
+}
+
+.adm-pv-refresh[hidden] {
+  display: none;
+}
+
+.adm-pv-close:hover {
+  background: var(--adm-surface-2);
+  color: var(--adm-ink);
+}
+
+.adm-pv-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--adm-s3);
+  padding: var(--adm-s3);
+  overflow: auto;
+  background: var(--adm-surface-2);
+}
+
+/* 真页面：iframe 直接加载首页，宽度跟着桌面 / 手机模式走 */
+.adm-pv-stage.is-real {
+  gap: 0;
+  padding: 0;
+}
+
+.adm-pv-stage.is-real .adm-pv-window {
+  display: none;
+}
+
+.adm-pv-frame {
+  flex: 1 1 auto;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.adm-pv-frame[hidden] {
+  display: none;
+}
+
+.adm-pv-stage[data-pv-mode='mobile'].is-real {
+  padding: var(--adm-s3);
+}
+
+.adm-pv-stage[data-pv-mode='mobile'].is-real .adm-pv-frame {
+  width: 232px;
+  margin: 0 auto;
+  border: 5px solid var(--adm-surface-3);
+  border-radius: 20px;
+}
+
+.adm-pv-window {
+  flex: none;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-surface);
+  box-shadow: 0 6px 20px rgba(20, 30, 48, 0.08);
+  transition: width 0.22s ease, border-radius 0.22s ease;
+}
+
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-window {
+  width: 232px;
+  border: 5px solid var(--adm-surface-3);
+  border-radius: 20px;
+}
+
+.adm-pv-chrome {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--adm-line);
+  background: var(--adm-surface-2);
+}
+
+.adm-pv-chrome i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--adm-line-strong);
+}
+
+.adm-pv-chrome em {
+  margin-left: 3px;
+  overflow: hidden;
+  color: var(--adm-ink-3);
+  font-size: 9.5px;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-chrome {
+  display: none;
+}
+
+.adm-pv-page {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+/* 首屏：桌面/手机都先看到这块，改「首屏」分组时它会被点亮 */
+.adm-pv-hero {
+  display: grid;
+  gap: 3px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  background: linear-gradient(120deg, var(--adm-brand-soft), var(--adm-surface-2));
+}
+
+.adm-pv-hero-kicker {
+  color: var(--adm-ink-3);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.adm-pv-hero b {
+  color: var(--adm-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.adm-pv-hero b.adm-pv-hero-accent {
+  color: var(--adm-brand);
+}
+
+.adm-pv-hero p {
+  margin: 2px 0 0;
+  color: var(--adm-ink-2);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+/* 桌面：左栏名片 / 中栏文章 / 右栏时间名片+站点信息，跟前台三栏一一对应 */
+.adm-pv-body {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.3fr) minmax(0, 0.86fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.adm-pv-side,
+.adm-pv-rail {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 页面给一层浅底，白卡片才浮得起来（原来全白，三栏容易糊成一片） */
+.adm-pv-page {
+  background: var(--adm-surface-2);
+}
+
+/* 右栏的播放器占位，前台是 SiteSidebar 里的 .bgm 小卡 */
+.adm-pv-bgm {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-surface);
+}
+
+.adm-pv-bgm-cover {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 50%, var(--adm-surface) 3px, transparent 3.5px),
+    linear-gradient(135deg, var(--adm-brand-soft), var(--adm-brand));
+}
+
+.adm-pv-bgm-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-pv-bgm-text b {
+  overflow: hidden;
+  color: var(--adm-ink);
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adm-pv-bgm-text em {
+  overflow: hidden;
+  color: var(--adm-ink-3);
+  font-size: 9px;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adm-pv-bgm-play {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--adm-brand-soft);
+}
+
+.adm-pv-bgm-play::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  border-left: 4px solid var(--adm-brand);
+}
+
+/* 右栏的「站点信息」占位，前台是 SiteInfo 那张卡 */
+.adm-pv-info {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-surface);
+}
+
+.adm-pv-info b {
+  color: var(--adm-ink);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.adm-pv-info span {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--adm-surface-2);
+}
+
+.adm-pv-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.adm-pv-card {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--adm-line);
+  border-radius: 7px;
+  background: var(--adm-surface);
+}
+
+.adm-pv-card i {
+  display: block;
+  /* 封面按卡片宽度走 16:7，宽预览里才像文章卡，不是一条细杠 */
+  aspect-ratio: 16 / 7;
+  max-height: 120px;
+  border-radius: 5px;
+  /* 有封面感才像文章卡，纯灰块看着像空占位 */
+  background:
+    radial-gradient(120% 90% at 12% 8%, rgba(37, 99, 201, 0.16), transparent 62%),
+    linear-gradient(135deg, var(--adm-brand-soft), var(--adm-surface-3));
+}
+
+.adm-pv-card b {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--adm-line);
+}
+
+.adm-pv-card b.is-short {
+  width: 62%;
+}
+
+/* 正在编辑的分组，在预览里对应位置亮一圈，建立「改哪看到哪」的对应关系 */
+.adm-pv-region {
+  border-radius: 8px;
+  transition: box-shadow 0.2s ease;
+}
+
+.adm-pv-region.is-spot {
+  box-shadow: 0 0 0 2px var(--adm-brand-ring);
+}
+
+.adm-pv-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.adm-pv-logo {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--adm-r-pill);
+  background: var(--adm-surface-2);
+}
+
+.adm-pv-logo img,
+.adm-pv-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-pv-logo img:not([src]),
+.adm-pv-avatar img:not([src]) {
+  visibility: hidden;
+}
+
+.adm-pv-top b {
+  overflow: hidden;
+  color: var(--adm-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adm-pv-nav {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  color: var(--adm-ink-3);
+  font-size: 9.5px;
+}
+
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-nav {
+  display: none;
+}
+
+/* 手机预览：单栏，文章卡收掉，跟桌面版明显区分 */
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-main,
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-rail {
+  display: none;
+}
+
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-hero {
+  padding: 8px 7px;
+}
+
+.adm-pv-stage[data-pv-mode='mobile'] .adm-pv-hero b {
+  font-size: 10px;
+}
+
+.adm-pv-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+}
+
+.adm-pv-avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--adm-r-pill);
+  background: var(--adm-surface-2);
+}
+
+.adm-pv-profile-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.adm-pv-profile-text b {
+  color: var(--adm-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.adm-pv-profile-text em {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--adm-ink-2);
+  font-size: 10px;
+  font-style: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.adm-pv-profile-text span {
+  overflow: hidden;
+  color: var(--adm-ink-3);
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adm-pv-welcome {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+  background: var(--adm-surface-2);
+}
+
+.adm-pv-welcome b {
+  color: var(--adm-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.adm-pv-welcome p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--adm-ink-2);
+  font-size: 10px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.adm-pv-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 6px;
+}
+
+.adm-pv-social > span {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 8px;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r-pill);
+  color: var(--adm-ink-2);
+  font-size: 9.5px;
+}
+
+.adm-pv-social-empty {
+  color: var(--adm-ink-3);
+  font-size: 9.5px;
+  font-style: normal;
+}
+
+.adm-pv-foot-bar {
+  display: grid;
+  gap: 5px;
+  padding: 8px 6px 2px;
+  border-top: 1px solid var(--adm-line);
+}
+
+.adm-pv-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--adm-ink-3);
+  font-size: 9px;
+}
+
+.adm-pv-copy {
+  color: var(--adm-ink-3);
+  font-size: 9px;
+}
+
+.adm-pv-copy em {
+  font-style: normal;
+}
+
+.adm-pv-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--adm-s2);
+  padding: 9px 12px;
+  border-top: 1px solid var(--adm-line);
+  color: var(--adm-ink-3);
+  font-size: 10px;
+}
+
+.adm-pv-foot a {
+  font-size: 10px;
+}
+
+/* 顶栏：窄屏才出现的返回 / 预览入口 */
+.adm-design-back {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-ink-2);
+  font-size: 15px;
+}
+
+.adm-design-back:hover {
+  background: var(--adm-surface-2);
+  color: var(--adm-ink);
+}
+
+.adm-design-preview-btn {
+  display: none;
+}
+
+.adm-design-reset {
+  color: var(--adm-ink-3);
+}
+
+/* 有未保存改动时，保存按钮带一圈柔光 */
+.adm-btn--primary[data-dirty='true'] {
+  box-shadow: 0 0 0 3px var(--adm-brand-ring);
+}
+
+.adm-design-scrim {
+  display: none;
+}
+
+/* ---------- 列表编辑器（社交、备案、句签、音乐、插画） ---------- */
+
+.adm-design-list {
+  display: grid;
+  gap: var(--adm-s2);
+}
+
+.adm-design-rows {
+  display: grid;
+  gap: var(--adm-s2);
+}
+
+.adm-design-row {
+  display: grid;
+  gap: 6px;
+  align-items: center;
+}
+
+.adm-design-row input,
+.adm-design-row select,
+.adm-design-row textarea {
+  width: 100%;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--adm-line-strong);
+  border-radius: var(--adm-r-sm);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
+  font-size: 12.5px;
+  outline: 0;
+}
+
+.adm-design-row textarea {
+  height: auto;
+  padding: 7px 9px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.adm-design-row input:focus,
+.adm-design-row select:focus,
+.adm-design-row textarea:focus {
+  border-color: var(--adm-brand);
+  box-shadow: 0 0 0 3px var(--adm-brand-ring);
+}
+
+.adm-design-row input::placeholder {
+  color: var(--adm-ink-3);
+}
+
+.adm-design-row input.is-invalid {
+  border-color: var(--adm-danger);
+}
+
+.adm-design-row-del {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-ink-3);
+  font-size: 16px;
+  line-height: 1;
+  transition: background 0.15s, color 0.15s;
+}
+
+.adm-design-row-del:hover {
+  background: var(--adm-danger-soft);
+  color: var(--adm-danger);
+}
+
+.adm-design-rows-empty {
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--adm-line-strong);
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-ink-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.adm-list-add {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  border: 1px dashed var(--adm-line-strong);
+  border-radius: var(--adm-r-sm);
+  background: transparent;
+  color: var(--adm-ink-2);
+  font-size: 12.5px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.adm-list-add:hover {
+  border-color: var(--adm-brand);
+  background: var(--adm-brand-soft);
+  color: var(--adm-brand);
+}
+
+.adm-design-row-thumb {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--adm-line);
+  border-radius: var(--adm-r-sm);
+  background: var(--adm-surface-2);
+}
+
+.adm-design-row-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-design-row-thumb img:not([src]) {
+  visibility: hidden;
+}
+
+.adm-design-row--social {
+  grid-template-columns: 104px minmax(0, 0.75fr) minmax(0, 1.55fr) 28px;
+}
+
+.adm-design-row--filing {
+  grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.15fr) 28px;
+}
+
+.adm-design-row--song {
+  grid-template-columns: 90px minmax(0, 1fr) minmax(0, 0.72fr) minmax(0, 1fr) 28px;
+}
+
+.adm-design-row--art {
+  grid-template-columns: 40px minmax(0, 1fr) auto 28px;
+}
+
+/* 预览里的今日一句与底部计数条 */
+.adm-pv-quote {
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+}
+
+.adm-pv-quote-title {
+  color: var(--adm-ink-3);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.adm-pv-quote p {
+  margin: 0;
+  color: var(--adm-ink);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.adm-pv-quote em {
+  color: var(--adm-ink-3);
+  font-size: 9.5px;
+  font-style: normal;
+  text-align: right;
+}
+
+.adm-pv-day {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--adm-line);
+  border-radius: 8px;
+}
+
+.adm-pv-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.adm-pv-day-head b {
+  color: var(--adm-ink);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.adm-pv-day-head em {
+  color: var(--adm-ink-3);
+  font-size: 9.5px;
+  font-style: normal;
+}
+
+.adm-pv-day-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: var(--adm-surface-2);
+}
+
+.adm-pv-day-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 1359px) {
+  .adm-design-body {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 880px;
+  }
+
+  /* 预览改为右侧抽屉，不挤压表单 */
+  .adm-design-preview {
+    position: fixed;
+    top: var(--adm-topbar);
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    width: min(392px, 100vw);
+    max-height: none;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    box-shadow: var(--adm-shadow-3);
+    transform: translateX(101%);
+    transition: transform 0.22s ease;
+  }
+
+  .adm-shell[data-preview='open'] .adm-design-preview {
+    transform: translateX(0);
+  }
+
+  .adm-design-preview-btn {
+    display: inline-flex;
+  }
+
+  .adm-pv-close {
+    display: grid;
+  }
+
+  .adm-design-scrim {
+    display: block;
+    position: fixed;
+    inset: var(--adm-topbar) 0 0 0;
+    z-index: 44;
+    padding: 0;
+    border: 0;
+    background: rgba(12, 18, 28, 0.34);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .adm-shell[data-preview='open'] .adm-design-scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  /* 单列布局下模块导轨还在原位会压到正文，这里直接收起 */
+  .adm-shell[data-module='design'] .adm-rail {
+    display: none;
+  }
+
+  .adm-design-main {
+    padding: var(--adm-s3) var(--adm-s4) var(--adm-s6);
+  }
+
+  .adm-design-back {
+    display: inline-flex;
+  }
+
+  .adm-design-pill {
+    display: none;
+  }
+
+  .adm-design-grid,
+  .adm-design-grid--three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-design-preview {
+    width: min(360px, 100vw);
+  }
+}
+
+@media (max-width: 767px) {
+  /* 设计模块没有底部 tabbar，别留一条空带 */
+  .adm-shell[data-module='design'] {
+    grid-template-rows: var(--adm-topbar) minmax(0, 1fr);
+  }
+
+  .adm-design-main {
+    padding: var(--adm-s2) var(--adm-s3) var(--adm-s5);
+  }
+
+  .adm-design-group {
+    padding: var(--adm-s3) var(--adm-s3) var(--adm-s4);
+    border-radius: var(--adm-r-md);
+    scroll-margin-top: 48px;
+  }
+
+  /* 分组导航拉满整行，拇指横滑 */
+  .adm-design-nav {
+    margin: 0 calc(var(--adm-s3) * -1);
+    padding: var(--adm-s1) var(--adm-s3) var(--adm-s2);
+    border-radius: 0;
+  }
+
+  .adm-design-reset {
+    display: none;
+  }
+
+  .adm-design-preview {
+    width: 100%;
+  }
+}
+
+/* 宽屏：预览宽度跟着预览模式走 —— 桌面模式要装得下左右两栏，手机模式才用窄条 */
+@media (min-width: 1360px) {
+  .adm-design-body {
+    /* 原来是固定 1180，右侧本来就有空间，别浪费 */
+    max-width: 1480px;
+    grid-template-columns: minmax(0, 1fr) clamp(510px, 39vw, 700px);
+  }
+
+  .adm-design-body[data-pv-mode='mobile'] {
+    grid-template-columns: minmax(0, 1fr) 384px;
+  }
+
+  .adm-design-preview {
+    height: calc(100dvh - var(--adm-topbar) - var(--adm-s6));
+  }
+
+  /* 表单变窄后 11 个胶囊一行排不下：先收紧间距，实在不行才换行 */
+  .adm-design-nav {
+    gap: 1px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .adm-design-nav a {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+/* 中屏走抽屉时，桌面预览也要给足宽度，不然两栏还是挤在 392 里 */
+@media (min-width: 768px) and (max-width: 1359px) {
+  /* 默认就是桌面模式（属性可能还没写上），只有选了手机才收窄 */
+  .adm-design-body:not([data-pv-mode='mobile']) .adm-design-preview {
+    width: min(900px, 92vw);
+  }
+}
+
+@media (max-width: 767px) {
+  /* 列表行在小屏改成「字段各占一行 + 右侧删除」 */
+  .adm-design-row {
+    grid-template-columns: minmax(0, 1fr) 28px;
+  }
+
+  .adm-design-row > [data-field],
+  .adm-design-row > .adm-design-row-thumb {
+    grid-column: 1;
+  }
+
+  .adm-design-row > [data-remove] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .adm-design-row > .adm-upload {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

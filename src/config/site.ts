@@ -7,21 +7,31 @@
 
 export type NavKey = 'home' | 'articles' | 'links' | 'about';
 
+export type NavChildIcon = 'archive' | 'folder' | 'hash';
+
+export interface NavChild {
+  label: string;
+  href: string;
+  icon: NavChildIcon;
+}
+
 export interface NavItem {
   key: NavKey;
   label: string;
   href: string;
+  /** 二级菜单：桌面端悬停/点击展开，≤900px 由页面内的文章视图切换承担 */
+  children?: readonly NavChild[];
 }
 
 export const site = {
   /** 站点名，顶栏 / 页脚 / RSS / OG 都用它 */
-  name: 'BaKaMiku',
+  name: '抹茶蓝忆',
   /** 页脚那句 slogan */
-  tagline: '记录热爱，分享所学。',
+  tagline: '一杯抹茶，一段青春。',
   /** 默认 meta description */
   description: '技术笔记、项目作品与动漫游戏随记。',
-  /** 首页 hero 的眉标（全大写英文，换中文要同时调字号字距） */
-  kicker: "BAKAMIKU'S SPACE · SPRING SNOW",
+  /** 首页 hero 的眉标（日文，配全大写字距排版） */
+  kicker: '抹茶と、青い記憶。',
 
   locale: 'zh-CN',
   ogLocale: 'zh_CN',
@@ -50,10 +60,31 @@ export const site = {
     dark: '#111a2b',
   },
 
+  /**
+   * 头像卡横幅的天气（高德，key 在 `.env` 的 AMAP_KEY）。
+   *
+   * 正常情况下按访客 IP 定位到城市、查当地天气；下面这组是「定位不到时」的默认值
+   * （内网访问、境外 IP、高德接口异常）。换默认城市只改 adcode，
+   * adcode 在高德开放平台的「行政区划查询」里能查到，杭州是 330100。
+   */
+  weather: {
+    city: '杭州',
+    adcode: '330100',
+  },
+
   /** 顶栏导航。key 只用于高亮匹配，加新页面时在 Base 的 navIcon 里补一个图标 */
   nav: [
     { key: 'home', label: '首页', href: '/' },
-    { key: 'articles', label: '文章', href: '/articles' },
+    {
+      key: 'articles',
+      label: '文章',
+      href: '/articles',
+      children: [
+        { label: '归档', href: '/archive', icon: 'archive' },
+        { label: '分类', href: '/categories', icon: 'folder' },
+        { label: '标签', href: '/tags', icon: 'hash' },
+      ],
+    },
     { key: 'links', label: '友链', href: '/links' },
     { key: 'about', label: '关于', href: '/about' },
   ] satisfies NavItem[],

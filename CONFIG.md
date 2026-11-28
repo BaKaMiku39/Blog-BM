@@ -110,12 +110,19 @@ export const site = {
   author: { name, avatar, role, motto },
   ogImage: '/images/hero-spring.webp',
   themeColor: { light, dark },
+  weather: { city: '杭州', adcode: '330100' },  // 头像卡横幅：定位不到时的默认城市
   nav: [...],        // 顶栏，key 只用于高亮匹配
   footerNav: [...],  // 页脚
 };
 ```
 
 换名字时注意 `description`、`ogImage`、`author` 一起看，别只改一处。
+
+`weather` 是首页左栏头像卡那八张横幅图（晴 / 多云 / 雨 / 雪 × 昼夜）用的兜底城市：
+正常情况下 `src/lib/weather.ts` 用高德 key（后台「本站设计 → 天气」里配，没配就用 `.env` 的 `AMAP_KEY`）把**访客 IP** 换成城市（adcode），
+再查该城市实时天气；这里只在定位不到时生效（内网访问、境外 IP、高德接口异常）。
+换默认城市只改 `adcode`（高德控制台的「行政区划查询」能查到，杭州是 330100），昼夜交给主题按钮。
+接口取不到时自动退回「晴」，不会影响页面打开。
 
 ---
 

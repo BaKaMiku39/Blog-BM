@@ -1,5 +1,6 @@
 ---
 import '../styles/admin.css';
+import '../styles/admin-design.css';
 
 interface Props {
   title: string;
@@ -14,7 +15,9 @@ const { title } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <title>{title} · 后台</title>
     <!-- 主题首帧落定：与前台共用 localStorage('theme')，但后台不依赖前台的主题开关 -->
     <script is:inline>
@@ -30,5 +33,18 @@ const { title } = Astro.props;
   </head>
   <body class="adm-body">
     <slot />
+
+    <!-- 明暗切换：放在布局里，四个模块（本站设计 / 文章 / 友链 / 站点）都能用 -->
+    <script is:inline>
+      (() => {
+        const button = document.getElementById('theme-toggle');
+        if (!button) return;
+        button.addEventListener('click', () => {
+          const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+          document.documentElement.dataset.theme = next;
+          try { localStorage.setItem('theme', next); } catch {}
+        });
+      })();
+    </script>
   </body>
 </html>

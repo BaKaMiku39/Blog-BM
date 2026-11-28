@@ -1,0 +1,28 @@
+---
+/**
+ * 文章区的四种视图切换：全部 / 归档 / 分类 / 标签。
+ * 桌面端顶栏「文章」也有二级菜单；这里同时承担移动端入口（≤900px 顶栏不展开菜单）。
+ */
+import { Archive, FolderTree, Hash, LayoutGrid } from '@lucide/astro';
+
+type ViewKey = 'articles' | 'archive' | 'categories' | 'tags';
+
+interface Props {
+  active: ViewKey;
+}
+
+const { active } = Astro.props;
+const tabs = [
+  { key: 'articles', label: '全部', href: '/articles', Icon: LayoutGrid },
+  { key: 'archive', label: '归档', href: '/archive', Icon: Archive },
+  { key: 'categories', label: '分类', href: '/categories', Icon: FolderTree },
+  { key: 'tags', label: '标签', href: '/tags', Icon: Hash },
+] as const;
+---
+<nav class="article-tabs" aria-label="文章浏览方式">
+  {tabs.map(({ key, label, href, Icon }) => (
+    <a class:list={[{ active: key === active }]} href={href} aria-current={key === active ? 'page' : undefined}>
+      <Icon size={14} aria-hidden="true" />{label}
+    </a>
+  ))}
+</nav>

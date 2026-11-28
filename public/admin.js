@@ -15,7 +15,7 @@
   const $ = id => document.getElementById(id);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const BACKUP_KEY = 'bakamiku-editor-backup';
-  const FIELDS = ['title', 'description', 'body', 'category', 'tags', 'date', 'cover', 'badge'];
+  const FIELDS = ['title', 'description', 'category', 'tags', 'date', 'cover', 'badge'];
   const SPINNER = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
 
   const state = {
@@ -36,7 +36,7 @@
     search: $('post-search'),
     title: $('title'),
     description: $('description'),
-    body: $('body'),
+    editor: $('editor'),
     category: $('category'),
     tags: $('tags'),
     date: $('date'),
@@ -60,11 +60,388 @@
 
   const errors = {
     title: { input: el.title, slot: $('title-error') },
-    body: { input: el.body, slot: $('body-error') },
+    body: { input: el.editor, slot: $('body-error') },
     date: { input: el.date, slot: $('date-error') },
     cover: { input: el.cover, slot: $('cover-error') },
     category: { input: el.category, slot: $('category-error') },
   };
+
+  /* ------------------------------------------------------------------
+   * 富文本编辑区
+   * 屏幕上是 Word 那种所见即所得，落到 data/posts/*.md 里仍然是 Markdown，
+   * 所以接口、RSS、前台渲染一行都不用改。
+   * ------------------------------------------------------------------ */
+
+  const root = el.editor;
+
+  const rich = (() => {
+    let loadToken = 0;
+
+    const escapeText = value => String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    const escapeMd = value => escapeText(value).replace(/([\\`*_[\]])/g, '\\$1');
+
+    // 段落开头如果是 # > - * + 1. 这类符号，Markdown 会当成语法。
+    // 只在「真正位于行首的文本节点」上做这件事：否则会把生成出来的 ** 标记也转义掉，
+    // 整段加粗就会变成「\** … **」这种反斜杠加斜体的坏结果。
+    // 数字列表要转义点号本身（1\.），转义数字没用。
+    const escapeLineStart = text => escapeMd(text)
+      .replace(/^([ \t]*)([#>+*-])/, '$1\\$2')
+      .replace(/^([ \t]*)(\d+)([.)])/, '$1$2\\$3');
+
+    const INLINE_TAGS = new Set(['STRONG', 'B', 'EM', 'I', 'U', 'S', 'DEL', 'STRIKE', 'CODE', 'A', 'IMG', 'MARK', 'SPAN', 'FONT', 'SMALL', 'SUB', 'SUP', 'BR']);
+
+    const isBlank = node => !node.textContent.trim() && !node.querySelector('img');
+
+    // 浏览器有时会把列表/引用塞进段落里（<p><ul>…</ul></p>），这种要当块级容器拆开
+    const BLOCK_CHILD = /^(P|DIV|UL|OL|BLOCKQUOTE|PRE|FIGURE|HR|H[1-6]|SECTION|ARTICLE|TABLE)$/;
+
+    const hasBlockChild = node => [...node.children].some(child => BLOCK_CHILD.test(child.tagName));
+
+    function inlineOf(node) {
+      let out = '';
+      let atLineStart = true;
+
+      node.childNodes.forEach(child => {
+        if (child.nodeType === 3) {
+          const raw = child.nodeValue.replace(/\s+/g, ' ');
+          out += atLineStart ? escapeLineStart(raw) : escapeMd(raw);
+          atLineStart = false;
+          return;
+        }
+        if (child.nodeType !== 1) return;
+        const tag = child.tagName;
+        if (tag === 'BR') { out += '  \n'; atLineStart = true; return; }
+        atLineStart = false;
+        if (tag === 'STRONG' || tag === 'B') { out += `**${inlineOf(child)}**`; return; }
+        if (tag === 'EM' || tag === 'I') { out += `*${inlineOf(child)}*`; return; }
+        if (tag === 'U') { out += `<u>${inlineOf(child)}</u>`; return; }
+        // 删除线写成 ~~…~~ 而不是 <s>：交给 Markdown 解析，别再依赖原始 HTML 过白名单
+        if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') { out += `~~${inlineOf(child)}~~`; return; }
+        if (tag === 'MARK') { out += `<mark>${inlineOf(child)}</mark>`; return; }
+        if (tag === 'CODE') { out += '`' + child.textContent.replace(/`/g, '') + '`'; return; }
+        if (tag === 'A') {
+          const href = child.getAttribute('href') || '';
+          const label = inlineOf(child).trim();
+          out += href ? `[${label || escapeMd(href)}](${href})` : label;
+          return;
+        }
+        if (tag === 'IMG') {
+          const src = child.getAttribute('src') || '';
+          const alt = child.getAttribute('alt') || '';
+          if (src) out += `![${escapeMd(alt)}](${src})`;
+          return;
+        }
+        out += inlineOf(child);
+      });
+      return out;
+    }
+
+    function listOf(list, depth) {
+      const ordered = list.tagName === 'OL';
+      const lines = [];
+      let index = 1;
+      [...list.children].forEach(item => {
+        if (item.tagName !== 'LI') return;
+        const nested = [];
+        const clone = item.cloneNode(true);
+        [...clone.children].forEach(child => {
+          if (child.tagName === 'UL' || child.tagName === 'OL') { nested.push(child); child.remove(); }
+        });
+        const marker = ordered ? `${index++}. ` : '- ';
+        const text = inlineOf(clone).replace(/[ ]{2}\n/g, ' ').trim();
+        lines.push(`${'  '.repeat(depth)}${marker}${text}`);
+        nested.forEach(child => lines.push(listOf(child, depth + 1)));
+      });
+      return lines.join('\n');
+    }
+
+    function blockOf(node) {
+      const tag = node.tagName;
+
+      if (/^H[1-6]$/.test(tag)) {
+        const text = inlineOf(node).trim();
+        return text ? `${'#'.repeat(Number(tag[1]))} ${text}\n\n` : '';
+      }
+
+      if (tag === 'UL' || tag === 'OL') return `${listOf(node, 0)}\n\n`;
+
+      if (tag === 'BLOCKQUOTE') {
+        const inner = [...node.children].map(blockOf).join('').trim();
+        if (!inner) return '';
+        return inner.split('\n').map(line => (line ? `> ${line}` : '>')).join('\n') + '\n\n';
+      }
+
+      if (tag === 'PRE') {
+        const code = node.querySelector('code') || node;
+        const language = (code.className.match(/language-([\w-]+)/) || [])[1] || '';
+        const text = code.textContent.replace(/\n+$/, '');
+        return '```' + language + '\n' + text + '\n```\n\n';
+      }
+
+      if (tag === 'FIGURE') {
+        const img = node.querySelector('img');
+        if (!img) return `${inlineOf(node).trim()}\n\n`;
+        const caption = (node.querySelector('figcaption')?.textContent || '').trim().replace(/"/g, "'");
+        const title = caption ? ` "${caption}"` : '';
+        return `![${escapeMd(img.getAttribute('alt') || '')}](${img.getAttribute('src') || ''}${title})\n\n`;
+      }
+
+      if (tag === 'HR') return '---\n\n';
+
+      // 容器里还套着段落：拆开逐段处理，别把多段压成一段
+      if (hasBlockChild(node)) {
+        return [...node.childNodes].map(child => {
+          if (child.nodeType === 1) return blockOf(child);
+          const text = child.nodeValue.trim();
+          return text ? `${escapeMd(text)}\n\n` : '';
+        }).join('');
+      }
+
+      // 段落 / div / 其他叶子容器
+      if (tag === 'P' || tag === 'DIV' || !INLINE_TAGS.has(tag)) {
+        if (isBlank(node)) return '';
+        const onlyImage = node.children.length === 1
+          && node.children[0].tagName === 'IMG'
+          && !node.textContent.trim();
+        if (onlyImage) {
+          const img = node.children[0];
+          return `![${escapeMd(img.getAttribute('alt') || '')}](${img.getAttribute('src') || ''})\n\n`;
+        }
+        const text = inlineOf(node).trim();
+        return text ? `${text}\n\n` : '';
+      }
+
+      // 其余（section / article / table 等）递归铺平
+      return [...node.childNodes].map(child => {
+        if (child.nodeType === 1) return blockOf(child);
+        const text = child.nodeValue.trim();
+        return text ? `${escapeMd(text)}\n\n` : '';
+      }).join('');
+    }
+
+    function toMarkdown() {
+      const parts = [];
+      root.childNodes.forEach(node => {
+        if (node.nodeType === 1) parts.push(blockOf(node));
+        else if (node.nodeType === 3) {
+          const text = node.nodeValue.trim();
+          if (text) parts.push(`${escapeMd(text)}\n\n`);
+        }
+      });
+      return parts.join('').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function syncEmpty() {
+      const empty = !root.textContent.trim() && !root.querySelector('img');
+      root.dataset.empty = empty ? 'true' : 'false';
+    }
+
+    async function renderMarkdown(md) {
+      const res = await fetch('/api/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: md }),
+      });
+      if (!res.ok) throw new Error('渲染失败');
+      const data = await res.json();
+      return data.html || '';
+    }
+
+    async function setMarkdown(md) {
+      const token = ++loadToken;
+      root.innerHTML = '';
+      syncEmpty();
+      if (!md.trim()) return;
+      root.setAttribute('contenteditable', 'false');
+      try {
+        const html = await renderMarkdown(md);
+        if (token !== loadToken) return;
+        root.innerHTML = html;
+      } catch {
+        if (token !== loadToken) return;
+        // 渲染不出来时退回纯文本，宁可难看也别丢内容
+        root.textContent = md;
+      } finally {
+        if (token === loadToken) {
+          root.setAttribute('contenteditable', 'true');
+          syncEmpty();
+        }
+      }
+    }
+
+    function exec(command, value = null) {
+      // 选区已经在编辑区里就别再 focus，否则光标会跳到末尾
+      const selection = window.getSelection();
+      const inside = selection && selection.rangeCount
+        && root.contains(selection.getRangeAt(0).startContainer);
+      if (!inside) root.focus();
+      document.execCommand(command, false, value);
+    }
+
+    function insertHtml(html) {
+      root.focus();
+      document.execCommand('insertHTML', false, html);
+    }
+
+    function insertCodeBlock() {
+      const selection = window.getSelection();
+      const picked = selection ? selection.toString() : '';
+
+      // 找到光标所在的块级祖先，代码块插在它后面，避免 <pre> 嵌在 <p> 里
+      let block = selection?.anchorNode;
+      while (block && block !== root && !(block.nodeType === 1 && /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE)$/.test(block.tagName))) {
+        block = block.parentNode;
+      }
+      if (!block || block === root) block = null;
+
+      if (picked && selection.rangeCount) selection.getRangeAt(0).deleteContents();
+
+      const pre = document.createElement('pre');
+      const code = document.createElement('code');
+      code.textContent = picked || '在这里写代码';
+      pre.appendChild(code);
+      const after = document.createElement('p');
+      after.appendChild(document.createElement('br'));
+
+      if (block?.parentNode) block.after(pre, after);
+      else root.append(pre, after);
+
+      if (selection) {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+
+    function currentBlock() {
+      return (document.queryCommandValue('formatBlock') || '').toLowerCase() || 'p';
+    }
+
+    /* ---------- 插入 / 编辑链接 ---------- */
+
+    let linkRange = null;
+    let linkTarget = null;
+    let linkPicked = '';
+    let linkResolve = null;
+
+    function closestAnchor(node) {
+      let element = node?.nodeType === 1 ? node : node?.parentNode || null;
+      while (element && element !== root) {
+        if (element.tagName === 'A') return element;
+        element = element.parentNode;
+      }
+      return null;
+    }
+
+    function normalizeUrl(raw) {
+      const value = String(raw || '').trim();
+      if (!value || value === 'https://' || value === 'http://') return '';
+      if (/^(https?:|mailto:|\/|#)/i.test(value)) return value;
+      return `https://${value}`;
+    }
+
+    function insertLink() {
+      const selection = window.getSelection();
+      linkRange = selection && selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+      linkPicked = selection ? selection.toString().trim() : '';
+      linkTarget = closestAnchor(linkRange?.startContainer);
+
+      const editing = Boolean(linkTarget);
+      $('insert-link-title').textContent = editing ? '编辑链接' : '插入链接';
+      $('insert-link-confirm').textContent = editing ? '保存' : '插入';
+      $('insert-link-text').value = editing ? linkTarget.textContent : linkPicked;
+      $('insert-link-url').value = editing ? (linkTarget.getAttribute('href') || '') : 'https://';
+      $('insert-link-error').textContent = '';
+
+      const dialog = $('insert-link-dialog');
+      dialog.returnValue = '';
+      dialog.showModal();
+      // 有文字就让人直接填地址，没有就先填文字
+      requestAnimationFrame(() => {
+        const textInput = $('insert-link-text');
+        const urlInput = $('insert-link-url');
+        (textInput.value ? urlInput : textInput).select();
+      });
+
+      return new Promise(resolve => { linkResolve = resolve; });
+    }
+
+    function applyLink() {
+      const href = normalizeUrl($('insert-link-url').value);
+      if (!href) return false;
+      const text = $('insert-link-text').value.trim();
+
+      if (linkTarget) {
+        linkTarget.setAttribute('href', href);
+        if (text && linkTarget.textContent !== text) linkTarget.textContent = text;
+        linkTarget = null;
+        return true;
+      }
+
+      if (linkRange) {
+        root.focus();
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(linkRange);
+      }
+
+      // 选中了文字且没改文字：交给浏览器建链接，原有的加粗、斜体都保留
+      if (linkPicked && text === linkPicked && linkRange && !linkRange.collapsed) {
+        document.execCommand('createLink', false, href);
+        return true;
+      }
+
+      const label = text || href.replace(/^(https?:\/\/|mailto:)/i, '');
+      insertHtml(`<a href="${escapeText(href)}">${escapeText(label)}</a>`);
+      return true;
+    }
+
+    const linkDialog = $('insert-link-dialog');
+    linkDialog?.addEventListener('close', () => {
+      const resolve = linkResolve;
+      linkResolve = null;
+      const changed = linkDialog.returnValue === 'ok' ? applyLink() : false;
+      resolve?.(changed);
+    });
+    $('insert-link-confirm')?.addEventListener('click', () => {
+      if (!normalizeUrl($('insert-link-url').value)) {
+        $('insert-link-error').textContent = '请填写一个链接地址';
+        $('insert-link-url').focus();
+        return;
+      }
+      linkDialog.close('ok');
+    });
+    $('insert-link-cancel')?.addEventListener('click', () => linkDialog.close('cancel'));
+    linkDialog?.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        $('insert-link-confirm').click();
+      }
+    });
+
+    return {
+      element: root,
+      getMarkdown: toMarkdown,
+      setMarkdown,
+      syncEmpty,
+      exec,
+      insertHtml,
+      insertCodeBlock,
+      currentBlock,
+      insertLink,
+      getText: () => root.innerText || '',
+      isEmpty: () => !toMarkdown(),
+      focus: () => root.focus(),
+      insertImage: (url, alt) => insertHtml(`<img src="${escapeText(url)}" alt="${escapeText(alt)}">`),
+    };
+  })();
+
 
   const today = () => new Date().toLocaleDateString('en-CA');
   const clock = () => new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -133,7 +510,7 @@
       slug: state.slug,
       title: el.title.value,
       description: el.description.value,
-      body: el.body.value,
+      body: rich.getMarkdown(),
       category: el.category.value,
       tags: [...new Set(el.tags.value.split(/[,，]/).map(tag => tag.trim()).filter(Boolean))],
       date: el.date.value,
@@ -147,13 +524,209 @@
   function applyForm(post) {
     el.title.value = post?.title || '';
     el.description.value = post?.description || '';
-    el.body.value = post?.body || '';
+    // 正文是异步渲染回来的，渲染完再刷字数，否则切文章后字数会停在上篇
+    rich.setMarkdown(post?.body || '').then(() => updateWordCount());
     el.category.value = post?.category || '技术笔记';
     el.tags.value = post?.tags?.join(', ') || '';
     el.date.value = post?.date || today();
     el.cover.value = post?.cover || '';
     el.badge.value = post?.badge || '';
+    renderCover();
+    setCoverError('');
     el.topbarTitle.textContent = post?.title || '新文章';
+  }
+
+  /* ---------- 封面 ---------- */
+
+  const cover = {
+    box: $('cover-box'),
+    img: $('cover-img'),
+    bar: $('cover-bar'),
+    pick: $('cover-pick'),
+    file: $('cover-file'),
+    busy: $('cover-busy'),
+    address: $('cover-address'),
+    toggle: $('cover-address-toggle'),
+    error: $('cover-error'),
+  };
+  const coverEmpty = cover.box?.querySelector('.adm-cover__empty');
+  const coverEmptyTitle = cover.box?.querySelector('.adm-cover__title');
+  const coverEmptySub = cover.box?.querySelector('.adm-cover__sub');
+  const COVER_MAX = 8 * 1024 * 1024;
+  let coverBusy = false;
+
+  function setCoverError(message) {
+    if (!cover.error) return;
+    cover.error.textContent = message || '';
+    cover.error.dataset.state = message ? 'error' : '';
+    if (message) cover.box.setAttribute('data-invalid', 'true');
+    else cover.box.removeAttribute('data-invalid');
+  }
+
+  /** 把 #cover 的值同步成预览（上传、粘贴地址、切换文章都走这里） */
+  function renderCover() {
+    if (!cover.box) return;
+    const url = el.cover.value.trim();
+    cover.img.hidden = !url;
+    cover.busy.hidden = !coverBusy;
+    cover.bar.hidden = !url || coverBusy;
+    cover.pick.disabled = coverBusy;
+    cover.box.dataset.state = coverBusy ? 'busy' : url ? 'image' : 'empty';
+    if (coverEmptyTitle) coverEmptyTitle.textContent = '上传封面';
+    if (coverEmptySub) coverEmptySub.textContent = '拖入图片，或点击选择';
+    if (url) {
+      if (cover.img.getAttribute('src') !== url) cover.img.src = url;
+    } else {
+      cover.img.removeAttribute('src');
+    }
+  }
+
+  function openCoverAddress(open = true) {
+    if (!cover.address) return;
+    cover.address.hidden = !open;
+    cover.toggle.setAttribute('aria-expanded', String(open));
+    cover.toggle.textContent = open ? '收起地址' : '图片地址';
+    if (open) {
+      el.cover.focus({ preventScroll: false });
+      el.cover.select();
+    }
+  }
+
+  /** 大图先缩到 2000px 内再传：手机直出的 5MB 照片没必要占服务器 */
+  async function shrinkCover(file) {
+    if (file.type === 'image/gif' || file.size <= 1.2 * 1024 * 1024) return file;
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close?.();
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.86));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp' });
+    } catch {
+      return file;
+    }
+  }
+
+  async function uploadCover(file) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
+      setCoverError('只支持 JPG、PNG、WebP、GIF 图片');
+      return;
+    }
+    if (file.size > COVER_MAX) {
+      setCoverError('图片不能超过 8MB');
+      return;
+    }
+    setCoverError('');
+    coverBusy = true;
+    renderCover();
+    setStatus('正在上传封面…', 'busy');
+    try {
+      const prepared = await shrinkCover(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await fetch('/api/upload', { method: 'POST', body: form });
+      if (res.status === 401) { location.reload(); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '上传失败');
+      el.cover.value = data.url;
+      markDirty();
+      setStatus(`封面已上传 · ${clock()}`, 'saved');
+    } catch (error) {
+      setCoverError(error.message || '上传失败');
+      setStatus(error.message || '上传失败', 'error');
+    } finally {
+      coverBusy = false;
+      cover.file.value = '';
+      renderCover();
+    }
+  }
+
+  if (cover.box) {
+    cover.img.addEventListener('error', () => {
+      if (!el.cover.value.trim() || coverBusy) return;
+      cover.box.dataset.state = 'error';
+      cover.img.hidden = true;
+      if (coverEmptyTitle) coverEmptyTitle.textContent = '封面加载失败';
+      if (coverEmptySub) coverEmptySub.textContent = '点击重新上传，或粘贴地址';
+      setCoverError('这个地址打不开，保存后前台会显示破图');
+    });
+
+    cover.img.addEventListener('load', () => {
+      if (coverBusy) return;
+      cover.box.dataset.state = el.cover.value.trim() ? 'image' : 'empty';
+    });
+
+    cover.pick.addEventListener('click', () => cover.file.click());
+    $('cover-replace').addEventListener('click', () => cover.file.click());
+    $('cover-library')?.addEventListener('click', () => {
+      if (!window.AdminMedia) {
+        setStatus('媒体库没加载出来，刷新页面再试', 'error');
+        return;
+      }
+      window.AdminMedia.open({
+        current: el.cover.value.trim(),
+        hint: '点一张图作为文章封面。上传过的都在这里，不用重复传。',
+        onPick(url) {
+          el.cover.value = url;
+          markDirty();
+          setCoverError('');
+          renderCover();
+          setStatus(`封面已选择 · ${clock()}`, 'saved');
+        }
+      });
+    });
+    $('cover-remove').addEventListener('click', () => {
+      el.cover.value = '';
+      setCoverError('');
+      renderCover();
+      markDirty();
+    });
+
+    cover.file.addEventListener('change', event => {
+      uploadCover(event.target.files?.[0]);
+    });
+
+    cover.toggle.addEventListener('click', () => {
+      openCoverAddress(cover.address.hidden);
+    });
+
+    let coverPreviewTimer;
+    el.cover.addEventListener('input', () => {
+      setCoverError('');
+      clearTimeout(coverPreviewTimer);
+      coverPreviewTimer = setTimeout(renderCover, 350);
+    });
+
+    ['dragenter', 'dragover'].forEach(type => {
+      cover.box.addEventListener(type, event => {
+        event.preventDefault();
+        if (!coverBusy) cover.box.classList.add('is-drag');
+      });
+    });
+    ['dragleave', 'dragend'].forEach(type => {
+      cover.box.addEventListener(type, event => {
+        if (event.target === cover.box || !cover.box.contains(event.relatedTarget)) {
+          cover.box.classList.remove('is-drag');
+        }
+      });
+    });
+    cover.box.addEventListener('drop', event => {
+      event.preventDefault();
+      cover.box.classList.remove('is-drag');
+      if (coverBusy) return;
+      const file = event.dataTransfer?.files?.[0];
+      if (file) uploadCover(file);
+    });
+
+    renderCover();
   }
 
   /* ---------- 动作区同步（草稿 / 已发布 两套形态） ---------- */
@@ -262,6 +835,7 @@
     clearTimeout(autosaveTimer);
     state.slug = post?.slug || '';
     state.draft = post ? post.draft !== false : true;
+    if (revisionsButton) revisionsButton.disabled = !state.slug;
     applyForm(post);
     clearErrors();
     el.editorScroll.scrollTop = 0;
@@ -327,12 +901,11 @@
       focusField('title');
       return false;
     }
-    if (!el.body.value.trim()) {
+    if (rich.isEmpty()) {
       setFieldError('body', '正文不能为空');
       focusField('body');
       return false;
-    }
-    const date = el.date.value.trim();
+    }    const date = el.date.value.trim();
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       setFieldError('date', '日期格式应为 YYYY-MM-DD');
       focusField('date');
@@ -340,7 +913,8 @@
     }
     const cover = el.cover.value.trim();
     if (cover && !/^\/(uploads|images)\/\S*$/.test(cover)) {
-      setFieldError('cover', '封面路径需以 /uploads/ 或 /images/ 开头，否则不会保存');
+      setFieldError('cover', '封面地址需以 /uploads/ 或 /images/ 开头，否则不会保存');
+      openCoverAddress(true);
       focusField('cover');
       return false;
     }
@@ -351,7 +925,7 @@
   function handleServerError(message) {
     if (/标题和正文不能为空/.test(message)) {
       if (!el.title.value.trim()) { setFieldError('title', '标题不能为空'); focusField('title'); return; }
-      if (!el.body.value.trim()) { setFieldError('body', '正文不能为空'); focusField('body'); return; }
+      if (rich.isEmpty()) { setFieldError('body', '正文不能为空'); focusField('body'); return; }
     }
     if (/日期格式/.test(message)) { setFieldError('date', message); focusField('date'); return; }
     if (/大类/.test(message)) { setFieldError('category', message); focusField('category'); return; }
@@ -428,29 +1002,110 @@
     el.title.focus();
   }
 
-  /* ---------- 工具栏 ---------- */
+  /* ---------- 格式工具条 ---------- */
 
-  function insert(before, after = '', placeholder = '文字') {
-    const area = el.body;
-    const start = area.selectionStart;
-    const end = area.selectionEnd;
-    const selection = area.value.slice(start, end) || placeholder;
-    area.setRangeText(before + selection + after, start, end, 'select');
-    area.focus();
+  const ribbonButtons = $$('.adm-ribbon .adm-tool-btn');
+  const styleSelect = $('block-style');
+
+  function afterEdit() {
+    rich.syncEmpty();
     markDirty();
+    updateWordCount();
+    syncRibbon();
   }
 
-  $$('.adm-toolbar button[data-wrap]').forEach(button => {
-    button.addEventListener('click', () => insert(button.dataset.wrap, button.dataset.wrap));
-  });
-  $$('.adm-toolbar button[data-prefix]').forEach(button => {
-    button.addEventListener('click', () => insert(button.dataset.prefix, '', '标题或内容'));
-  });
-  $('insert-image').addEventListener('click', () => $('image-file').click());
+  // 光标落在加粗/列表里时把按钮点亮，跟 Word 一致
+  function syncRibbon() {
+    ribbonButtons.forEach(button => {
+      const cmd = button.dataset.cmd;
+      let active = false;
+      try {
+        if (cmd === 'bold') active = document.queryCommandState('bold');
+        else if (cmd === 'italic') active = document.queryCommandState('italic');
+        else if (cmd === 'underline') active = document.queryCommandState('underline');
+        else if (cmd === 'strike') active = document.queryCommandState('strikeThrough');
+        else if (cmd === 'ul') active = document.queryCommandState('insertUnorderedList');
+        else if (cmd === 'ol') active = document.queryCommandState('insertOrderedList');
+        else if (cmd === 'quote') active = rich.currentBlock() === 'blockquote';
+      } catch { active = false; }
+      button.classList.toggle('is-active', Boolean(active));
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const block = rich.currentBlock();
+    if (styleSelect) styleSelect.value = block === 'h2' || block === 'h3' ? block : 'p';
+  }
 
-  const codeButton = document.querySelector('.adm-toolbar button[data-block="code"]');
-  codeButton?.addEventListener('click', () => insert('\n```ts\n', '\n```\n', 'console.log("Hello");'));
-  document.querySelector('.adm-toolbar button[data-block="link"]')?.addEventListener('click', () => insert('[', '](https://example.com)'));
+  function runCommand(cmd) {
+    if (cmd === 'bold') rich.exec('bold');
+    else if (cmd === 'italic') rich.exec('italic');
+    else if (cmd === 'underline') rich.exec('underline');
+    else if (cmd === 'strike') rich.exec('strikeThrough');
+    else if (cmd === 'ul') rich.exec('insertUnorderedList');
+    else if (cmd === 'ol') rich.exec('insertOrderedList');
+    else if (cmd === 'quote') rich.exec('formatBlock', rich.currentBlock() === 'blockquote' ? '<p>' : '<blockquote>');
+    else if (cmd === 'code') rich.insertCodeBlock();
+    else if (cmd === 'hr') rich.exec('insertHorizontalRule');
+    else if (cmd === 'link') {
+      // 链接要用户先填文字和地址，确认后再统一收尾
+      rich.insertLink().then(changed => { if (changed) afterEdit(); });
+      return;
+    }
+    afterEdit();
+  }
+
+  ribbonButtons.forEach(button => {
+    // 按下时不让工具栏抢走选区，否则格式会应用到错误的位置
+    button.addEventListener('mousedown', event => event.preventDefault());
+    button.addEventListener('click', () => runCommand(button.dataset.cmd));
+  });
+
+  let savedRange = null;
+  document.addEventListener('selectionchange', () => {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    const start = selection.getRangeAt(0).startContainer;
+    const host = start.nodeType === 1 ? start : start.parentNode;
+    if (!rich.element.contains(host)) return;
+    savedRange = selection.getRangeAt(0).cloneRange();
+    syncRibbon();
+  });
+
+  // 点下拉的那一刻先把选区存下来：原生 select 一拿到焦点，编辑区的选区就没了
+  styleSelect?.addEventListener('mousedown', () => {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    const host = selection.getRangeAt(0).startContainer;
+    if (root.contains(host)) savedRange = selection.getRangeAt(0).cloneRange();
+  });
+
+  // 左边的段落图标不在 select 的盒子里，点它也要能打开下拉
+  styleSelect?.closest('.adm-style')?.addEventListener('pointerdown', event => {
+    if (!styleSelect || event.target === styleSelect) return;
+    event.preventDefault();
+    const selection = window.getSelection();
+    if (selection?.rangeCount) {
+      const host = selection.getRangeAt(0).startContainer;
+      if (root.contains(host)) savedRange = selection.getRangeAt(0).cloneRange();
+    }
+    styleSelect.focus();
+    try {
+      styleSelect.showPicker?.();
+    } catch {
+      /* 旧浏览器没有 showPicker，聚焦后按方向键也能选 */
+    }
+  });
+
+  styleSelect?.addEventListener('change', () => {
+    if (savedRange) {
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(savedRange);
+    }
+    rich.exec('formatBlock', `<${styleSelect.value}>`);
+    afterEdit();
+  });
+
+  $('insert-image').addEventListener('click', () => $('image-file').click());
 
   $('image-file').addEventListener('change', async event => {
     const file = event.target.files?.[0];
@@ -462,13 +1117,39 @@
       const res = await fetch('/api/upload', { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '上传失败');
-      insert(`![${file.name}](${data.url})`, '', '');
+      rich.insertImage(data.url, file.name);
+      afterEdit();
       setStatus(`图片已插入 · ${clock()}`, 'saved');
     } catch (error) {
       setStatus(error.message || '上传失败', 'error');
     } finally {
       event.target.value = '';
     }
+  });
+
+  // 从别处粘贴时统一成纯文本段落，避免带进一堆 Word 的样式标签
+  rich.element.addEventListener('paste', event => {
+    const text = event.clipboardData?.getData('text/plain') || '';
+    event.preventDefault();
+    if (!text.trim()) return;
+    const html = text
+      .split(/\n{2,}/)
+      .map(part => {
+        const lines = part.split('\n').map(line => line.trim()).filter(Boolean);
+        if (!lines.length) return '';
+        const safe = lines.map(line => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+        return `<p>${safe.join('<br>')}</p>`;
+      })
+      .join('');
+    rich.insertHtml(html);
+    afterEdit();
+  });
+
+  rich.element.addEventListener('input', afterEdit);
+  rich.element.addEventListener('keyup', syncRibbon);
+  rich.element.addEventListener('mouseup', syncRibbon);
+  rich.element.addEventListener('blur', () => {
+    if (rich.isEmpty()) rich.syncEmpty();
   });
 
   /* ---------- 预览 ---------- */
@@ -480,7 +1161,7 @@
       tab.classList.toggle('is-active', active);
       tab.setAttribute('aria-selected', String(active));
     });
-    el.body.hidden = preview;
+    el.editor.hidden = preview;
     el.preview.hidden = !preview;
     shell.classList.toggle('is-preview', preview);
     if (!preview) return;
@@ -490,7 +1171,7 @@
       const res = await fetch('/api/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: el.body.value }),
+        body: JSON.stringify({ body: rich.getMarkdown() }),
       });
       const data = await res.json();
       el.preview.innerHTML = data.html || '<p class="adm-hint">预览暂不可用</p>';
@@ -517,7 +1198,7 @@
     // 离开写作视图时退出预览态，否则设置/列表会被 is-preview 一起隐藏
     if (view !== 'write' && shell.classList.contains('is-preview')) {
       shell.classList.remove('is-preview');
-      el.body.hidden = false;
+      el.editor.hidden = false;
       el.preview.hidden = true;
       $$('.adm-tab').forEach(tab => {
         const active = tab.dataset.view === 'edit';
@@ -624,6 +1305,24 @@
 
   FIELDS.forEach(id => $(id).addEventListener('input', markDirty));
 
+  // 字数统计：正文 + 摘要实时统计，估算阅读时长
+  const wordCountEl = $('word-count');
+  const readTimeEl = $('read-time');
+  const countWords = (text) => {
+    const stripped = text.replace(/```[\s\S]*?```/g, ' ').replace(/[#>*_~`\-\[\]()!]/g, ' ');
+    const cjk = (stripped.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+    const latin = (stripped.match(/[a-zA-Z0-9]+/g) || []).length;
+    return cjk + latin;
+  };
+  const updateWordCount = () => {
+    if (!wordCountEl || !readTimeEl) return;
+    const words = countWords(rich.getText());
+    wordCountEl.textContent = `${words.toLocaleString('zh-CN')} 字`;
+    const minutes = Math.max(1, Math.ceil(words / 400));
+    readTimeEl.textContent = `约 ${minutes} 分钟阅读`;
+  };
+  updateWordCount();
+
   $('save-post').addEventListener('click', () => save('save'));
   el.publish.addEventListener('click', () => save('publish'));
   $('new-post').addEventListener('click', () => { closeMenu(); newPost(); });
@@ -637,12 +1336,6 @@
   };
   $('logout').addEventListener('click', logout);
   $('logout-2').addEventListener('click', () => { closeMenu(); logout(); });
-
-  $('theme-toggle').addEventListener('click', () => {
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('theme', next); } catch {}
-  });
 
   el.search.addEventListener('input', () => {
     state.query = el.search.value;
@@ -658,15 +1351,11 @@
   });
 
   document.addEventListener('keydown', event => {
+    // 加粗 / 斜体 / 下划线由浏览器在可编辑区里原生处理，这里只管保存
     const meta = event.metaKey || event.ctrlKey;
     if (meta && event.key.toLowerCase() === 's') {
       event.preventDefault();
       save('save');
-    }
-    if (meta && document.activeElement === el.body && ['b', 'i'].includes(event.key.toLowerCase())) {
-      event.preventDefault();
-      const wrap = event.key.toLowerCase() === 'b' ? '**' : '*';
-      insert(wrap, wrap);
     }
   });
 
@@ -674,6 +1363,89 @@
     if (!state.dirty) return;
     event.preventDefault();
     event.returnValue = '';
+  });
+
+  /* ---------- 历史版本 ---------- */
+
+  const revisionDialog = $('revision-dialog');
+  const revisionList = $('revision-list');
+  const revisionEmpty = $('revision-empty');
+  const revisionsButton = $('revisions-open');
+  let revisionSlug = '';
+
+  function revisionTime(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    return date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+
+  function renderRevisions(items) {
+    revisionList.innerHTML = items.map(item => `<div class="adm-revision-row" data-name="${item.name}">
+      <div class="adm-revision-when"><b>${revisionTime(item.at)}</b><span>${(item.size / 1024).toFixed(1)} KB</span></div>
+      ${item.deleted ? '<span class="adm-revision-tag">删除前</span>' : ''}
+      <button class="adm-btn adm-btn--sm" type="button" data-restore>恢复</button>
+    </div>`).join('');
+    revisionEmpty.hidden = items.length > 0;
+  }
+
+  async function openRevisions() {
+    if (!state.slug) {
+      setStatus('先保存一次文章，才会有历史版本', 'error');
+      return;
+    }
+    revisionSlug = state.slug;
+    revisionList.innerHTML = '<p class="adm-revision-empty">正在加载…</p>';
+    revisionEmpty.hidden = true;
+    revisionDialog.showModal();
+    try {
+      const res = await fetch(`/api/revisions?slug=${encodeURIComponent(revisionSlug)}`);
+      if (res.status === 401) { location.reload(); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '读取失败');
+      renderRevisions(Array.isArray(data.revisions) ? data.revisions : []);
+    } catch (error) {
+      revisionList.innerHTML = '';
+      revisionEmpty.hidden = false;
+      revisionEmpty.textContent = error.message || '读取历史版本失败';
+    }
+  }
+
+  revisionsButton?.addEventListener('click', openRevisions);
+  $('revision-close')?.addEventListener('click', () => revisionDialog.close());
+  revisionDialog?.addEventListener('click', event => {
+    if (event.target === revisionDialog) revisionDialog.close();
+  });
+
+  revisionList?.addEventListener('click', async event => {
+    const button = event.target.closest('[data-restore]');
+    if (!button) return;
+    const row = button.closest('.adm-revision-row');
+    const name = row?.dataset.name || '';
+    if (!name) return;
+    const ok = await askConfirm({
+      title: '恢复这个版本？',
+      text: '当前内容会先存成一份新的历史版本，然后被这个版本替换。',
+      ok: '恢复',
+    });
+    if (!ok) return;
+    button.disabled = true;
+    try {
+      const res = await fetch('/api/revisions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: revisionSlug, name }),
+      });
+      if (res.status === 401) { location.reload(); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '恢复失败');
+      revisionDialog.close();
+      await refresh();
+      loadPost(state.posts.find(post => post.slug === revisionSlug) || null);
+      setStatus('已恢复历史版本 · 记得检查一遍', 'saved');
+    } catch (error) {
+      button.disabled = false;
+      setStatus(error.message || '恢复失败', 'error');
+    }
   });
 
   /* ---------- 本机暂存恢复 ---------- */

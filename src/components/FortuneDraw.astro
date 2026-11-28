@@ -1,6 +1,11 @@
 ---
+import { getDesign } from '../lib/design';
+
+// 签文以后台「本站设计 → 今日一签」为准；后台留空就用脚本里的内置六支签
+const design = await getDesign();
+const fortunePool = design.fortunes;
 ---
-<div class="fortune" data-fortune>
+<div class="fortune" data-fortune data-fortune-pool={JSON.stringify(fortunePool)}>
   <button class="fortune__trigger" type="button" data-fortune-open aria-label="打开抽签，抽一支今日签">
     <span class="fortune__cord" aria-hidden="true"></span>
     <span class="fortune__knot" aria-hidden="true"></span>
@@ -86,6 +91,14 @@
 
   const root = document.querySelector<HTMLElement>('[data-fortune]');
   if (root) {
+    // 后台配了签文就用后台的；没配继续用上面那六支
+    let pool = fortunes;
+    try {
+      const custom = JSON.parse(root.dataset.fortunePool || '[]');
+      if (Array.isArray(custom) && custom.length) pool = custom;
+    } catch {
+      // 数据坏了就用内置的，别因为这个白屏
+    }
     const dialog = root.querySelector<HTMLDialogElement>('[data-fortune-dialog]')!;
     const card = root.querySelector<HTMLElement>('[data-fortune-card]')!;
     const trigger = root.querySelector<HTMLButtonElement>('[data-fortune-open]')!;
@@ -157,7 +170,7 @@
       hint.textContent = '正在为你抽签…';
       if (counts) writeState({ ...state, count: state.count + 1 });
 
-      const pick = fortunes[Math.floor(Math.random() * fortunes.length)];
+      const pick = pool[Math.floor(Math.random() * pool.length)];
       const still = reduce.matches;
 
       if (!still) {

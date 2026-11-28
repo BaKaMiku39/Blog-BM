@@ -1,9 +1,13 @@
 // V1.0.1 起访客统计改由 Umami 浏览器打点（/stats/script.js）提供，
 // 自建 visits.json 计数停用：纯 HTTP 扫描器不执行 JS，不再被算成访客。
-// 原中间件逻辑（只统计渲染后的 200 HTML 页面）保留在下方注释里，需要回滚时恢复即可。
 import { defineMiddleware } from 'astro:middleware';
+import { ensureDailyBackup } from './lib/backup';
 
-export const onRequest = defineMiddleware(async (_context, next) => next());
+export const onRequest = defineMiddleware(async (_context, next) => {
+  // 每天第一次有请求进来时复制一份内容备份；内部有日期判断，平时几乎零开销
+  void ensureDailyBackup();
+  return next();
+});
 
 /*
 // ── 旧版自建计数逻辑（V1.0.0）──

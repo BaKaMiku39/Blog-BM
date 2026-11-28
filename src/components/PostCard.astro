@@ -34,7 +34,12 @@ const CardLink = preview ? 'div' : 'a';
 <article class:list={['journal-card', { compact }]} data-tone={tone} data-category={post.category} data-tags={post.tags.join('|')} hidden={hidden}>
   <CardLink class="journal-card__link" href={preview ? undefined : `/posts/${post.slug}`} tabindex={preview ? 0 : undefined} aria-label={`${preview ? '卡片预览：' : '阅读 '}${post.title}`}>
     <div class="journal-card__cover">
-      {post.cover ? <img src={post.cover} alt="" width="800" height="450" loading="lazy" decoding="async" /> :
+      {post.cover ? (
+        <>
+          <img src={post.cover} alt="" width="800" height="450" loading="lazy" decoding="async" />
+          <span class="journal-card__photo-sheen" aria-hidden="true"></span>
+        </>
+      ) :
         <div class="journal-card__art" aria-hidden="true" style={artStyle}>
           <span class="journal-card__art-mark"><CategoryIcon size={116} stroke-width={1} /></span>
           <span class="journal-card__art-frame"></span>

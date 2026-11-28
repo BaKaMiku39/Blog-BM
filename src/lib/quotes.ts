@@ -48,3 +48,14 @@ export function quoteOfTheDay(now: Date = new Date()): Quote {
   const seed = pick('month') * 31 + pick('day');
   return QUOTES[seed % QUOTES.length];
 }
+
+/**
+ * 后台「今日一句」填了句子时走这里：还是按日期轮换，只是从自定义句库里挑。
+ * 句库为空就退回内置的那份。
+ */
+export function quoteFromList(list: Quote[], now: Date = new Date()): Quote {
+  if (!list.length) return quoteOfTheDay(now);
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const pick = (type: string) => Number(parts.find(part => part.type === type)?.value ?? 0);
+  return list[(pick('month') * 31 + pick('day')) % list.length];
+}

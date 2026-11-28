@@ -10,6 +10,9 @@ export const GET: APIRoute = async ({ request, url }) => {
   const entries = [
     { loc: '/', changefreq: 'daily', priority: '1.0', lastmod: posts[0]?.publishedAt?.slice(0, 10) },
     { loc: '/articles', changefreq: 'daily', priority: '0.9', lastmod: posts[0]?.publishedAt?.slice(0, 10) },
+    { loc: '/archive', changefreq: 'weekly', priority: '0.6', lastmod: posts[0]?.publishedAt?.slice(0, 10) },
+    { loc: '/categories', changefreq: 'weekly', priority: '0.6', lastmod: posts[0]?.publishedAt?.slice(0, 10) },
+    { loc: '/tags', changefreq: 'weekly', priority: '0.6', lastmod: posts[0]?.publishedAt?.slice(0, 10) },
     { loc: '/about', changefreq: 'monthly', priority: '0.5' },
     ...posts.map(post => ({
       loc: `/posts/${post.slug}`,
