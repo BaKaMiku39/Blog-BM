@@ -20,6 +20,8 @@ const {
   noindex = false,
 } = Astro.props;
 const path = Astro.url.pathname;
+/** 后台「真页面」预览是 iframe 加载首页，不是真访客，别让它把统计刷上去 */
+const isAdminPreview = Astro.url.searchParams.get('from') === 'admin-preview';
 /** 备案改成后台可增删的列表；老数据的三个备案号由 resolvedFilings 拼回来 */
 const filings = resolvedFilings(design);
 
@@ -183,10 +185,11 @@ const days = runningDays();
     <button class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部"><ArrowUp size={18} aria-hidden="true" /></button>
     {config.env.features.bgm && <BgmPlayer />}
     <script is:inline src="/ambient.js"></script>
-    {config.env.features.visits && import.meta.env.PROD && (
+    {config.env.features.visits && import.meta.env.PROD && !isAdminPreview && (
       <>
         {/* Umami 打点：同源 /stats/ 由 nginx 反代到本机 3010，无跨域 */}
-        <script is:inline defer src="/stats/script.js" data-website-id="6fccc55c-bf0d-48e7-a21f-78fae2c524a5"></script>
+        {/* data-domains 只认真实域名：用 IP 访问或扫描器的假 hostname 不计数 */}
+        <script is:inline defer src="/stats/script.js" data-website-id="6fccc55c-bf0d-48e7-a21f-78fae2c524a5" data-domains="www.bakamiku.com,bakamiku.com"></script>
         <script is:inline defer src="/visits-umami.js"></script>
       </>
     )}
