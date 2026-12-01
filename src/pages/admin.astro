@@ -580,6 +580,7 @@ SESSION_SECRET=一串足够长的随机字符</pre>
                   <input id="site-avatar" type="text" placeholder="/uploads/avatar.webp 或 https://..." autocomplete="off" />
                   <button class="adm-btn adm-btn--sm" id="site-avatar-upload" type="button">上传</button>
                 </div>
+                <p class="adm-hint">上传后固定存成 <code>/uploads/site-avatar.webp</code>，换头像链接不变。</p>
                 <p class="adm-field-msg" id="site-avatar-error" role="alert"></p>
               </div>
               <div class="adm-field">
@@ -590,7 +591,7 @@ SESSION_SECRET=一串足够长的随机字符</pre>
                   <button class="adm-btn adm-btn--sm adm-btn--quiet" id="site-preview-library" type="button">媒体库</button>
                   <button class="adm-btn adm-btn--sm adm-btn--quiet" id="site-preview-clear" type="button">清除</button>
                 </div>
-                <p class="adm-hint">建议 16:10、宽 640px 以上，会一起出现在友链页的「本站信息」里。点上面的预览图也能直接换。</p>
+                <p class="adm-hint">建议 16:10、宽 640px 以上。上传或从媒体库选图都会写进 <code>/uploads/site-preview.webp</code>，链接永远不变，换图不用重新交换友链。</p>
                 <p class="adm-field-msg" id="site-preview-error" role="alert"></p>
               </div>
             </div>

@@ -10,6 +10,8 @@
   const $ = id => document.getElementById(id);
   const SPINNER = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
   const IMAGE = /^(?:\/(?:uploads|images)\/[^\s]*|https:\/\/[^\s]+)$/;
+  // 这两个地址由服务端固定分配，换图只覆盖内容，友链里抄走的链接不会失效
+  const FIXED = new Set(['/uploads/site-preview.webp', '/uploads/site-avatar.webp']);
 
   const el = {
     status: $('site-status'),
@@ -65,7 +67,8 @@
       img.removeAttribute('src');
       return;
     }
-    img.src = value;
+    // 固定地址内容会变，后台每次带个时间戳，免得看到浏览器里的旧图
+    img.src = FIXED.has(value) ? `${value}?v=${Date.now()}` : value;
     el.previewBox.hidden = false;
   }
 
@@ -149,7 +152,7 @@
     }
   }
 
-  function wireUpload(button, fileInput, input, onDone) {
+  function wireUpload(button, fileInput, input, onDone, slot) {
     if (!button || !fileInput || !input) return;
     button.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', async () => {
@@ -168,6 +171,7 @@
       setStatus('正在上传…', 'busy');
       const form = new FormData();
       form.append('file', file);
+      if (slot) form.append('slot', slot);
       try {
         const res = await fetch('/api/upload', { method: 'POST', body: form });
         if (res.status === 401) { location.reload(); return; }
@@ -176,7 +180,7 @@
         input.value = data.url;
         setError(input === el.avatar ? 'avatar' : 'preview', '');
         onDone(data.url);
-        setStatus(`已上传 · ${clock()}`, 'saved');
+        setStatus(slot ? `已替换 · 链接不变 · ${clock()}` : `已上传 · ${clock()}`, 'saved');
       } catch (error) {
         setStatus(error.message || '上传失败', 'error');
       } finally {
@@ -185,8 +189,8 @@
     });
   }
 
-  wireUpload(el.avatarUpload, el.avatarFile, el.avatar, () => {});
-  wireUpload(el.previewUpload, el.previewFile, el.preview, renderPreview);
+  wireUpload(el.avatarUpload, el.avatarFile, el.avatar, () => {}, 'site-avatar');
+  wireUpload(el.previewUpload, el.previewFile, el.preview, renderPreview, 'site-preview');
 
   /* ---------- 首页图：点预览换一张 / 复用媒体库 / 清空 ---------- */
   const pickPreview = () => el.previewFile?.click();
@@ -205,12 +209,25 @@
     }
     window.AdminMedia.open({
       current: el.preview.value.trim(),
-      hint: '点一张图填到「首页图片」。上传过的截图都在这里，不用重复传。',
-      onPick(url) {
-        el.preview.value = url;
-        setError('preview', '');
-        renderPreview(url);
-        setStatus(`已从媒体库选择 · ${clock()}`, 'saved');
+      hint: '点一张图替换首页图。会写进固定地址 /uploads/site-preview.webp，友链里的链接不用换。',
+      async onPick(url) {
+        setStatus('正在替换首页图…', 'busy');
+        try {
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slot: 'site-preview', from: url })
+          });
+          if (res.status === 401) { location.reload(); return; }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.url) throw new Error(data.error || '替换失败');
+          el.preview.value = data.url;
+          setError('preview', '');
+          renderPreview(data.url);
+          setStatus(`已替换 · 链接不变 · ${clock()}`, 'saved');
+        } catch (error) {
+          setStatus(error.message || '替换失败', 'error');
+        }
       }
     });
   });
